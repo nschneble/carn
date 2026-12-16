@@ -184,13 +184,10 @@ export const components = css`body {
 .t-item {
   font-variation-settings: "wdth" 110, "wght" 700;
   font-feature-settings: "case" 1;
+  font-weight: 700;
   font-size: clamp(1.05rem, 2.5vw, 1.42rem);
   line-height: 1.18;
   overflow-wrap: anywhere;
-}
-
-.t-item--title {
-  color: var(--ink-soft);
 }
 
 .t-body {
@@ -209,8 +206,10 @@ export const components = css`body {
   color: var(--ink-faint);
 }
 
+.refs > caption.t-label,
 .repos > caption.t-label,
-.tree > caption.t-label {
+.tree > caption.t-label,
+.log > caption.t-label {
   text-align: left;
   padding: 0 var(--s2);
   border-bottom: 1px solid var(--rule);
@@ -226,6 +225,7 @@ export const components = css`body {
 .t-micro {
   font-family: var(--f-mono);
   font-size: 9.5px;
+  font-weight: 400;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ink-faint);
@@ -401,6 +401,10 @@ export const components = css`body {
   white-space: nowrap;
 }
 
+.tbl thead th:not(.vh) {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
 .tbl thead .age,
 .tbl thead .counts {
   padding-right: 0;
@@ -423,9 +427,7 @@ export const components = css`body {
 
 /* every cell here is a link */
 .log tbody tr:hover,
-.log tbody tr:focus-within,
-.refs tbody tr:hover,
-.refs tbody tr:focus-within {
+.log tbody tr:focus-within {
   background: var(--sunk);
 }
 
@@ -438,6 +440,8 @@ export const components = css`body {
 
 .repos .name:hover,
 .repos .name:focus-within,
+.refs .name:hover,
+.refs .name:focus-within,
 .tree .name:hover,
 .tree .name:focus-within {
   background: var(--accent-fill);
@@ -461,11 +465,13 @@ export const components = css`body {
 }
 
 .repos .msg > *,
+.refs .msg > *,
 .tree .msg > * {
   min-height: 0;
 }
 
 .repos .msg,
+.refs .msg,
 .tree .msg {
   vertical-align: middle;
 }
@@ -482,18 +488,21 @@ export const components = css`body {
 /* name is link text + row's a11y name, so it wraps not truncates */
 
 .repos .name > *,
-.tree-body .tree .name > *,
-.blob-body .name > * {
+.page-body .refs .name > *,
+.page-body .tree .name > *,
+.page-head .name > * {
   font-size: clamp(1.75rem, 7.5vw, 3rem);
   color: var(--ink);
 }
 
-.tree-body .tree .is-dir .name > * {
+.page-body .tree .is-dir .name > * {
   color: var(--accent);
 }
 
 .repos .name:hover > *,
 .repos .name:focus-within > *,
+.refs .name:hover > *,
+.refs .name:focus-within > *,
 .tree .name:hover > *,
 .tree .name:focus-within > * {
   background: var(--accent-fill);
@@ -535,7 +544,9 @@ export const components = css`body {
 
 /* metadata goes below the breakpoint; a subject that is a link stays */
 .repos .msg,
-.tree .msg {
+.refs .msg,
+.tree .msg,
+.tree .pin {
   display: none;
 }
 
@@ -553,17 +564,21 @@ export const components = css`body {
 }
 
 .repos .c-name,
+.refs .c-name,
 .tree .c-name {
   width: 100%;
 }
 
 @media (min-width: 640px) {
   .repos .msg,
-  .tree .msg {
+  .refs .msg,
+  .tree .msg,
+  .tree .pin {
     display: table-cell;
   }
 
   .repos .c-name,
+  .refs .c-name,
   .tree .c-name {
     width: 65%;
   }
@@ -897,10 +912,14 @@ main > h1 {
 }
 
 .repo-body,
-.tree-body,
-.blob-body {
+.page-body {
   display: grid;
   gap: var(--s7);
+}
+
+/* an implicit column grows to a long source line and scrolls the page */
+.page-body {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .list-nav {
@@ -928,36 +947,42 @@ main > h1 {
   color: var(--ink);
   margin-top: var(--s1);
   width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.blob-side > * + * {
+.page-side > * + * {
   margin-top: var(--s5);
 }
 
-.blob-head > h1 {
+.page-head > h1 {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 /* the grid's gap already sits below the head, so the about line's own
    margin would double it */
-.blob-head .about {
+.page-head .about {
   margin: var(--s3) 0 0;
 }
 
-.blob-file .src {
-  margin: 0;
+.page-main > .dpath:first-child,
+.page-main > .files:first-child,
+.page-main > .src:first-child,
+.page-main > .t-note:first-child,
+.page-main > .preview:first-child {
+  margin-top: 0;
 }
 
+/* the padding is what lifts a 12px link past the 24px target size */
 .list-nav a {
+  display: inline-block;
   color: var(--accent-text);
   text-decoration: underline;
 }
 
 @media (min-width: 640px) {
   .repo-body,
-  .tree-body,
-  .blob-body {
+  .page-body {
     grid-template-columns: minmax(0, 1fr) 168px;
   }
 
@@ -965,39 +990,35 @@ main > h1 {
     grid-row: 1;
   }
 
-  .repo-files,
-  .tree-files {
+  .repo-files {
     grid-column: 1;
     grid-row: 1;
   }
 
-  .list-nav {
+  .page-head,
+  .page-main {
+    grid-column: 1;
+  }
+
+  .repo-body > .list-nav,
+  .page-side {
     grid-column: 2;
     grid-row: 1;
     align-self: start;
+  }
+
+  .list-nav {
     margin-left: 0;
   }
 
   /* the sidebar spans a flexible second row, so its height lands there
      and the title's row stays exactly as tall as the title */
-  .blob-body {
+  .page-body:has(> .page-head) {
     grid-template-rows: auto 1fr;
   }
 
-  .blob-head {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .blob-side {
-    grid-column: 2;
+  .page-body:has(> .page-head) > .page-side {
     grid-row: 1 / span 2;
-    align-self: start;
-  }
-
-  .blob-file {
-    grid-column: 1;
-    grid-row: 2;
   }
 
   .repo-readme {
@@ -1012,13 +1033,17 @@ main > h1 {
 
 .about .t-label {
   margin-top: 0;
+  margin-bottom: 0;
 }
 
 /* a submodule is pinned here, not browsable, so its name takes no wash: a
    wash with no click target under it is a false affordance */
 .tree .is-sub .name:hover,
-.tree .is-sub .name:focus-within {
+.tree .is-sub .name:hover > *,
+.tree .is-sub .name:focus-within,
+.tree .is-sub .name:focus-within > * {
   background: none;
+  color: var(--ink);
 }
 
 .tree .pin > * {
@@ -1053,6 +1078,7 @@ main > h1 {
    column, so the name takes the remainder rather than the shared split */
 .files .name {
   width: auto;
+  overflow-wrap: anywhere;
 }
 
 .files .counts {
