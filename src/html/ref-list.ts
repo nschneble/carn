@@ -7,7 +7,7 @@ import {
   refNouns,
 } from "../repos/refs.js";
 import { sshRemote } from "../repos/remote.js";
-import { age } from "./age.js";
+import { stamp } from "./age.js";
 import { pathNav, repoTrail } from "./breadcrumb.js";
 import { emptyState } from "./empty-state.js";
 import { plainName } from "./filename.js";
@@ -42,18 +42,12 @@ function marker(view: RefListPage, ref: Ref): Raw {
   return ref.annotated ? html`<span class="t-micro"> Annotated</span>` : html``;
 }
 
-function subject(ref: Ref, href: string): Raw {
-  if (ref.subject === "") return html`<td class="msg"><span></span></td>`;
-  return html`<td class="msg"><a href="${href}">${ref.subject}</a></td>`;
-}
-
 function row(view: RefListPage, ref: Ref): Raw {
   const href = commitsHref(view.repo, ref.name);
 
   return html`<tr class="row">
             <th class="name" scope="row"><a class="t-item" lang="en" href="${href}">${plainName(ref.name)}${marker(view, ref)}</a></th>
-            ${subject(ref, href)}
-            <td class="age"><a href="${href}"><time datetime="${ref.at.toISOString()}">${age(ref.at, view.now)}</time></a></td>
+            <td class="msg"><span>${ref.subject || html`<em>No subject</em>`}</span><span>${stamp("", ref.at, view.now)}</span></td>
           </tr>`;
 }
 
@@ -85,15 +79,13 @@ function list(view: RefListPage, refs: Ref[], more: boolean): Raw {
   return html`<table class="tbl refs">
         <caption class="t-label">${caption(view.list.kind, refs.length, more)}</caption>
         <colgroup>
-          <col />
-          <col />
-          <col class="age" />
+          <col class="c-name" />
+          <col class="c-msg" />
         </colgroup>
         <thead>
           <tr>
             <th class="name vh" scope="col">${column}</th>
-            <th class="vh" scope="col">Subject</th>
-            <th class="vh" scope="col">Age</th>
+            <th class="vh" scope="col">Subject and age</th>
           </tr>
         </thead>
         <tbody>

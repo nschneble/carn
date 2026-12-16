@@ -101,12 +101,17 @@ export function commitLogPage(view: {
           `git push ${sshRemote(repo)} ${log.ref}`,
         )
       : html`<table class="tbl log">
-        <caption class="vh">Commits</caption>
+        <caption class="t-label">Commits</caption>
+        <colgroup>
+          <col />
+          <col />
+          <col class="age" />
+        </colgroup>
         <thead>
           <tr>
-            <th class="name short-sha t-label" scope="col">Commit</th>
-            <th class="msg t-label" scope="col">Subject</th>
-            <th class="age t-label" scope="col">Age</th>
+            <th class="name vh" scope="col">Commit</th>
+            <th class="vh" scope="col">Subject</th>
+            <th class="vh" scope="col">Age</th>
           </tr>
         </thead>
         <tbody>

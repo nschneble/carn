@@ -33,7 +33,7 @@ export function ageMarkup(label: string, at: Date, now: Date): Raw {
   return html`<span class="age"><span class="vh">${label} </span><time datetime="${at.toISOString()}">${age(at, now)}</time></span>`;
 }
 
-export type StampVerb = "Created" | "Updated";
+export type StampVerb = "Created" | "Updated" | "";
 
 // the index row and the about line say this identically, by construction
 export function stamp(verb: StampVerb, at: Date, now: Date): Raw {

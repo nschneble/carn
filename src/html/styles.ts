@@ -208,7 +208,8 @@ export const components = css`body {
 
 .refs > caption.t-label,
 .repos > caption.t-label,
-.tree > caption.t-label {
+.tree > caption.t-label,
+.log > caption.t-label {
   text-align: left;
   padding: 0 var(--s2);
   border-bottom: 1px solid var(--rule);
@@ -426,9 +427,7 @@ export const components = css`body {
 
 /* every cell here is a link */
 .log tbody tr:hover,
-.log tbody tr:focus-within,
-.refs tbody tr:hover,
-.refs tbody tr:focus-within {
+.log tbody tr:focus-within {
   background: var(--sunk);
 }
 
@@ -441,6 +440,8 @@ export const components = css`body {
 
 .repos .name:hover,
 .repos .name:focus-within,
+.refs .name:hover,
+.refs .name:focus-within,
 .tree .name:hover,
 .tree .name:focus-within {
   background: var(--accent-fill);
@@ -464,11 +465,13 @@ export const components = css`body {
 }
 
 .repos .msg > *,
+.refs .msg > *,
 .tree .msg > * {
   min-height: 0;
 }
 
 .repos .msg,
+.refs .msg,
 .tree .msg {
   vertical-align: middle;
 }
@@ -485,6 +488,7 @@ export const components = css`body {
 /* name is link text + row's a11y name, so it wraps not truncates */
 
 .repos .name > *,
+.page-body .refs .name > *,
 .page-body .tree .name > *,
 .page-head .name > * {
   font-size: clamp(1.75rem, 7.5vw, 3rem);
@@ -497,6 +501,8 @@ export const components = css`body {
 
 .repos .name:hover > *,
 .repos .name:focus-within > *,
+.refs .name:hover > *,
+.refs .name:focus-within > *,
 .tree .name:hover > *,
 .tree .name:focus-within > * {
   background: var(--accent-fill);
@@ -538,6 +544,7 @@ export const components = css`body {
 
 /* metadata goes below the breakpoint; a subject that is a link stays */
 .repos .msg,
+.refs .msg,
 .tree .msg,
 .tree .pin {
   display: none;
@@ -557,18 +564,21 @@ export const components = css`body {
 }
 
 .repos .c-name,
+.refs .c-name,
 .tree .c-name {
   width: 100%;
 }
 
 @media (min-width: 640px) {
   .repos .msg,
+  .refs .msg,
   .tree .msg,
   .tree .pin {
     display: table-cell;
   }
 
   .repos .c-name,
+  .refs .c-name,
   .tree .c-name {
     width: 65%;
   }
@@ -958,14 +968,14 @@ main > h1 {
 .page-main > .dpath:first-child,
 .page-main > .files:first-child,
 .page-main > .src:first-child,
-.page-main > .t-note:first-child {
+.page-main > .t-note:first-child,
+.page-main > .preview:first-child {
   margin-top: 0;
 }
 
 /* the padding is what lifts a 12px link past the 24px target size */
 .list-nav a {
   display: inline-block;
-  padding: var(--s1) 0;
   color: var(--accent-text);
   text-decoration: underline;
 }
@@ -1023,13 +1033,17 @@ main > h1 {
 
 .about .t-label {
   margin-top: 0;
+  margin-bottom: 0;
 }
 
 /* a submodule is pinned here, not browsable, so its name takes no wash: a
    wash with no click target under it is a false affordance */
 .tree .is-sub .name:hover,
-.tree .is-sub .name:focus-within {
+.tree .is-sub .name:hover > *,
+.tree .is-sub .name:focus-within,
+.tree .is-sub .name:focus-within > * {
   background: none;
+  color: var(--ink);
 }
 
 .tree .pin > * {
