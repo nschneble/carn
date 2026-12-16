@@ -82,7 +82,7 @@ const lookupRow = {
 
 const summaryRow = {
   name: repoName,
-  description: "Save a URL, read it later.",
+  description: "Save a URL, read it later",
   createdAt: new Date("2026-01-18T09:00:00.000Z"),
 };
 
