@@ -70,16 +70,31 @@ export async function resolveRev(options: {
 }
 
 // refs/heads/ prefixed so a branch name can never arrive as an option
-export function resolveTip(options: {
+export async function resolveTip(options: {
   repoPath: string;
   branch: string;
   signal?: AbortSignal;
 }): Promise<Tip | null> {
-  return resolveRev({
-    repoPath: options.repoPath,
-    rev: `refs/heads/${options.branch}`,
+  const { code, stdout } = await captureGit({
+    args: [
+      "for-each-ref",
+      "--format=%(refname)%00%(objectname)%00%(authordate:unix)",
+      "--end-of-options",
+      `refs/heads/${options.branch}`,
+    ],
+    cwd: options.repoPath,
     signal: options.signal,
+    timeoutMs: treeTimeoutMs,
   });
+
+  if (code !== 0) return null;
+
+  const [name, oid, seconds] = stdout.toString("utf8").trim().split("\0");
+  if (name !== `refs/heads/${options.branch}`) return null;
+  if (oid === undefined || !oidPattern.test(oid)) return null;
+
+  const at = Number(seconds);
+  return Number.isFinite(at) ? { oid, at: new Date(at * 1000) } : null;
 }
 
 function kindOf(mode: string, type: string): TreeEntryKind {
