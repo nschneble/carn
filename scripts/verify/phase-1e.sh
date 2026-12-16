@@ -872,7 +872,13 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
     grep -qF "$cursor" "$work/log2.shas" \
       || wrong="$wrong page two doesn't begin at the cursor it was given;"
     scoped=$(fetch_page "/r/$REPO_NAME/commits?ref=topic" "$work/log-topic")
+    grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$scoped" \
+      || wrong="$wrong no default branch wiring;"
+    tree_scoped=$(fetch_page "/r/$REPO_NAME/tree/topic/$NESTED_DIR" "$work/log-topic")
+    grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$tree_scoped" \
+      || wrong="$wrong no default branch wiring;"
     [ "$scoped" = "200" ] || wrong="$wrong ?ref=topic answered $scoped;"
+    [ "$tree_scoped" = "200" ] || wrong="$wrong /tree/topic/$NESTED_DIR answered $tree_scoped;"
   fi
   if [ -n "$wrong" ]; then
     record FAIL 6 "$TITLE_6" "$wrong"
