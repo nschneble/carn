@@ -1,14 +1,9 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "No dir here" [level=1]
   - paragraph: There's no "apps/nope" directory on that ref. Check the path and the ref, or browse the repo.

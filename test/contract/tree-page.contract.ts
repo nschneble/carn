@@ -271,6 +271,7 @@ test("the bounded walk attributes what it reaches and blanks the rest", async ()
   const markup = treePage({
     repo: "linklater",
     rev,
+    defaultBranch: "main",
     tree: cut,
     showAll: false,
     now,
@@ -437,10 +438,8 @@ test("a tree page carries no readme and one h1", () => {
 
   assert.strictEqual([...markup.matchAll(/<h1[ >]/g)].length, 1);
   assert.ok(
-    markup.includes(
-      '<h1 class="t-item t-item--title" lang="en"><span class="caps">src/components</span></h1>',
-    ),
-    "the heading isn't the path",
+    markup.includes('<h1 class="vh">linklater/main/src/components</h1>'),
+    "the heading isn't the address",
   );
   assert.doesNotMatch(
     markup,
@@ -448,14 +447,14 @@ test("a tree page carries no readme and one h1", () => {
     "a tree page rendered a readme; /r/:repo is the only page that does",
   );
   assert.ok(
-    markup.includes("<title>src/components · linklater · Càrn</title>"),
+    markup.includes("<title>linklater/main/src/components · Càrn</title>"),
   );
 });
 
 // a blob path asked for as a tree comes back as nothing above, and the
 // handler turns nothing into a 404; the way that quietly becomes a 302 is
-// somebody adding a second redirect to the page routes
-test("the tree root is the only redirect a page route makes", () => {
+// somebody adding a third redirect to the page routes
+test("the tree root and the default ref are the only redirects a page route makes", () => {
   const source = readFileSync(join(root, "src/routes/repo-page.ts"), "utf8");
 
   // 304 is the one 3xx that isn't one: it answers if-none-match with the
@@ -464,8 +463,8 @@ test("the tree root is the only redirect a page route makes", () => {
 
   assert.deepStrictEqual(
     source.match(new RegExp(redirects.source, "g")) ?? [],
-    [".redirect("],
-    "a page route grew a second redirect; only the bare tree ref has one",
+    [".redirect(", ".redirect("],
+    "a page route grew a third redirect; only the bare tree ref and the repo page's default ref have one",
   );
 
   assert.ok(

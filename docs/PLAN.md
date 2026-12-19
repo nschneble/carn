@@ -490,7 +490,7 @@ One rule defines every page: **the display font face is for whatever the page is
 
 File rows carry three constants:
 
-1. **Directories in `--accent-text` with trailing slashes.**
+1. **Directories in the accent color with trailing slashes.**
 2. **Table cell hit areas** with hover and focus states.
 3. **Last-commit subject plus age** in a monospace font with tabular numerals.
 
@@ -529,24 +529,24 @@ Show at most sixteen rows, then a link to `Show all [N]`.
 **`/r/:repo/commits` for the log, `?ref=main` to scope it, and `/r/:repo/commits/:sha` for a single commit.** Keeping the ref in a query parameter avoids the collision between a branch name and a SHA occupying the same path slot.
 
 **`/r/:repo/tree/:rev/` and `/r/:repo/tree/:rev` both redirect 301 to
-`/r/:repo`.** The repo page is the root tree, so a tree URL names something
-below it and a bare ref names nothing. Both spellings are registered on their
-own, because the wildcard route matches only the trailing-slash one and
-`ignoreTrailingSlash` would alias every other route in the app. The redirect
-drops the ref, which is what the breadcrumb has always done: `repoTrail` links
-the repo segment at `/r/:repo` with no ref on every page, so climbing out of a
-tree has never preserved one. Nothing in the product links to either form.
-§13 carries the real fix, `/r/:repo?ref=`.
+`/r/:repo?ref=:rev`.** The repo page is the root tree, so a tree URL names
+something below it and a bare ref names the root at that ref. Both
+spellings are registered on their own, because the wildcard route matches
+only the trailing-slash one and `ignoreTrailingSlash` would alias every
+other route in the app. The redirect carries the ref without looking it
+up. The repo page then 404s an unknown ref and 301s the default branch, or
+an empty `?ref=`, on to `/r/:repo`. Nothing in the product links to either
+form.
 
 #### The views
 
 | Route                   | View       | Notes                                                    |
 | ----------------------- | ---------- | -------------------------------------------------------- |
 | `/`                     | Repo list  | The whole site index. Name, description, creation date.  |
-| `/r/:repo`              | Repo       | File tree + rendered README.                             |
+| `/r/:repo`              | Repo       | File tree + rendered README. `?ref=` for another rev.    |
 | `/r/:repo/blob/:rev/*`  | Blob       | Highlighted source. Raw link points at the blob origin.  |
 | `/r/:repo/tree/:rev/*`  | Tree       | The tree below the root. `/r/:repo` is the root itself.  |
-| `/r/:repo/tree/:rev/`   | Tree       | Redirects 301 to `/r/:repo`.                             |
+| `/r/:repo/tree/:rev/`   | Tree       | Redirects 301 to `/r/:repo?ref=:rev`.                    |
 | `/r/:repo/tree/:rev`    | Tree       | The same 301. The wildcard route never matches it.       |
 | `/r/:repo/commits`      | Log        | `?ref=` to scope. Paginated by SHA cursor, not `--skip`. |
 | `/r/:repo/commits/:sha` | Commit     | Diff + cross-refs resolved. Immutable, cache forever.    |
@@ -1051,7 +1051,6 @@ _Explicit decisions after the MLP ships_
 - **Internationalization:** every user-facing string in an `en-US` catalog; no second locale
 - **Native Tuffgal:** report refs, image triptych, `carn tuffgal approve`
 - **Outgoing webhooks**
-- **The root tree at a ref other than the default**, e.g. `/r/:repo?ref=v1.2.0`, so a tag's contents are viewable and `/r/:repo/tree/:rev/` has somewhere lossless to redirect
 - **Wikis**
 
 ### Maybe?

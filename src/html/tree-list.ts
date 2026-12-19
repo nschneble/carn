@@ -3,7 +3,7 @@
 // one row implementation for the root tree and every tree below it
 
 import type { TreeEntry } from "../repos/tree.js";
-import { age } from "./age.js";
+import { ago } from "./age.js";
 import { shortShaLength } from "./commit-log.js";
 import { pathName } from "./filename.js";
 import { blobHref, treeHref } from "./hrefs.js";
@@ -27,7 +27,7 @@ function columns(entry: TreeEntry, now: Date): Raw {
     return html`<td class="msg"><span></span></td>`;
   }
 
-  return html`<td class="msg"><span>${entry.touched.subject}</span><span><time datetime="${entry.touched.at.toISOString()}">${age(entry.touched.at, now)}</time> ago</span></td>`;
+  return html`<td class="msg"><span>${entry.touched.subject}</span><span>${ago(entry.touched.at, now)}</span></td>`;
 }
 
 function row(view: TreeListView, entry: TreeEntry): Raw {
@@ -61,17 +61,19 @@ function treeListTableCaption(
   numTotalEntries: number,
 ): string {
   if (numTotalEntries > numShownEntries)
-    return `${numShownEntries}/${numTotalEntries} Items · Listed A→Z`;
+    return `${numShownEntries}/${numTotalEntries} Items`;
   if (numShownEntries === 1) return "1 Item";
 
-  return `${numShownEntries} Items · Listed A→Z`;
+  return `${numShownEntries} Items`;
 }
 
 export function treeList(view: TreeListView): Raw {
   const shown = view.showAll ? view.entries : view.entries.slice(0, treeRowCap);
 
   const list = html`<table class="tbl tree">
-        <caption class="t-label">${treeListTableCaption(shown.length, view.entries.length)}</caption>
+        <caption class="t-label">
+          ${treeListTableCaption(shown.length, view.entries.length)}
+        </caption>
         <colgroup>
           <col class="c-name" />
           <col class="c-msg" />

@@ -35,6 +35,40 @@ const wholeTree = ".";
 // SOH marks a commit header; a 40-hex filename would imitate one
 const headerMark = String.fromCharCode(1);
 
+// a branch, tag, or sha: rev-list peels a tag to its commit, and the
+// trailing -- keeps a rev from being read as a path
+export async function resolveRev(options: {
+  repoPath: string;
+  rev: string;
+  signal?: AbortSignal;
+}): Promise<Tip | null> {
+  if (!validRev(options.rev)) return null;
+
+  const { code, stdout } = await captureGit({
+    args: [
+      "rev-list",
+      "--max-count=1",
+      "--format=%H%x00%at",
+      "--end-of-options",
+      options.rev,
+      "--",
+    ],
+    cwd: options.repoPath,
+    signal: options.signal,
+    timeoutMs: treeTimeoutMs,
+  });
+
+  if (code !== 0) return null;
+
+  // rev-list heads each formatted commit with its own "commit <sha>" line
+  const [, line] = stdout.toString("utf8").split("\n");
+  const [oid, seconds] = (line ?? "").split("\0");
+  if (oid === undefined || !oidPattern.test(oid)) return null;
+
+  const at = Number(seconds);
+  return Number.isFinite(at) ? { oid, at: new Date(at * 1000) } : null;
+}
+
 // refs/heads/ prefixed so a branch name can never arrive as an option
 export async function resolveTip(options: {
   repoPath: string;

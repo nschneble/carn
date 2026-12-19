@@ -480,7 +480,7 @@ export const fixtureRepos: FixtureRepo[] = [
   {
     id: "55555555-5555-4555-8555-555555555555",
     name: "gantry",
-    description: "A rig that holds the other rigs.",
+    description: "A rig that holds the other rigs",
     createdAt: "2026-01-05T08:00:00.000Z",
     commits: gantryCommits(),
     branches: [{ name: "topic", commit: 2 }],

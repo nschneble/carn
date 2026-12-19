@@ -1,24 +1,25 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "small.bin" [level=1]
+  - paragraph: 512 B Binary file
+  - navigation "Path":
+    - paragraph: Path
     - list:
       - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
+        - link "gantry/":
           - /url: /r/gantry
       - listitem:
-        - link "assets":
+        - link "main/":
+          - /url: /r/gantry
+      - listitem:
+        - link "assets/":
           - /url: /r/gantry/tree/main/assets
       - listitem: small.bin
-- main:
-  - heading "assets/small.bin" [level=1]
-  - term: Size
-  - definition: 512 B
-  - term: Type
-  - definition: Binary file
   - paragraph: Binary file, 512 B. Not shown here.
 - contentinfo:
   - paragraph:

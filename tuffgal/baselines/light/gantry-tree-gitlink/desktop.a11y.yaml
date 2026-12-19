@@ -1,17 +1,21 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "gantry/main/vendor" [level=1]
+  - navigation "Path":
+    - paragraph: Path
     - list:
       - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
+        - link "gantry/":
           - /url: /r/gantry
-      - listitem: vendor
-- main:
-  - heading "vendor" [level=1]
+      - listitem:
+        - link "main/":
+          - /url: /r/gantry
+      - listitem: vendor/
   - table "1 Item":
     - caption: 1 Item
     - rowgroup:

@@ -21,7 +21,16 @@ import { readBlob } from "../../src/git/blob.js";
 import {
   badRepoName,
   errorPage,
+  type Failure,
+  noBlobPath,
+  noSuchChange,
+  noSuchCommit,
+  noSuchFile,
+  noSuchRef,
   noSuchRepo,
+  noSuchRoute,
+  noSuchTree,
+  unavailable,
 } from "../../src/html/error-page.js";
 import { pathName } from "../../src/html/filename.js";
 import { html } from "../../src/html/index.js";
@@ -38,6 +47,7 @@ import { findBlobEntry } from "../../src/repos/blob-view.js";
 import { headerAssetPath } from "../../src/repos/header-asset.js";
 import type { ResolvedRepo } from "../../src/repos/resolve.js";
 import { loadRepoView } from "../../src/repos/show.js";
+import { resolveTip } from "../../src/repos/tree.js";
 import { pngBody, svgBody } from "../gallery/blob.js";
 import {
   files,
@@ -311,7 +321,7 @@ test("a repo page render stays inside the spawn budget", async () => {
     assert.strictEqual(
       cold.length,
       6,
-      `for-each-ref, ls-tree .carn, ls-tree root, log, cat-files:\n${cold.join("\n")}`,
+      `rev-list, ls-tree .carn, ls-tree root, log, cat-files:\n${cold.join("\n")}`,
     );
     assert.strictEqual(
       warm.length,
@@ -336,6 +346,50 @@ test("a repo page render stays inside the spawn budget", async () => {
       "the page render broke CLAUDE.md's spawn budget",
     );
   });
+});
+
+// a tag spelled like the branch's own refname must not stand in for it
+test("a default branch resolves by its exact refname, never a lookalike tag", async () => {
+  const repo = build({ "a.ts": "export {};\n" });
+
+  await counting(async (calls) => {
+    const tip = await resolveTip({ repoPath: repo.path, branch: "main" });
+    assert.ok(tip, "main resolved to nothing");
+    assert.match(tip.oid, /^[0-9a-f]{40}$/);
+    assert.strictEqual(calls().length, 1, "main cost more than one call");
+    assert.ok(
+      calls()[0]?.startsWith("for-each-ref ") &&
+        calls()[0]?.includes("refs/heads/main"),
+      `main didn't resolve by its full refname: ${calls()[0]}`,
+    );
+  });
+
+  // an unborn default branch plus a tag named after its refname
+  execFileSync("git", ["-C", repo.path, "tag", "refs/heads/trunk"]);
+  assert.strictEqual(
+    await resolveTip({ repoPath: repo.path, branch: "trunk" }),
+    null,
+    "a tag named refs/heads/trunk stood in for an unborn trunk",
+  );
+});
+
+test("an empty ?ref= and the default branch by name are the repo page itself", async () => {
+  const repo = build({ "a.ts": "export {};\n" });
+  const plain = await loadRepoView({ repo });
+
+  for (const ref of ["", "main"]) {
+    const asked = await loadRepoView({ repo, ref });
+    assert.strictEqual(
+      asked.branch,
+      "main",
+      `?ref=${ref} isn't the default branch`,
+    );
+    assert.strictEqual(
+      asked.tip,
+      plain.tip,
+      `?ref=${ref} landed on a different tip`,
+    );
+  }
 });
 
 // the rewrite is a string transform, so nothing is spawned until a browser
@@ -382,6 +436,8 @@ const invalid = await app.inject({ method: "GET", url: "/r/-nope" });
 const valid = await app.inject({ method: "GET", url: "/r/linklater" });
 const rootTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/" });
 const bareTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main" });
+const allTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/?all=1" });
+const allBare = await app.inject({ method: "GET", url: "/r/linklater/tree/main?all=1" });
 const taggedTree = await app.inject({ method: "GET", url: "/r/linklater/tree/v1.2.0/" });
 const nestedTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/src" });
 const asset = await app.inject({ method: "GET", url: "/r/linklater/asset/main/docs/arch.png" });
@@ -394,6 +450,8 @@ console.log("${sentinel}" + JSON.stringify({
   valid: { status: valid.statusCode, body: valid.body },
   rootTree: seeOther(rootTree),
   bareTree: seeOther(bareTree),
+  allTree: seeOther(allTree),
+  allBare: seeOther(allBare),
   taggedTree: seeOther(taggedTree),
   nestedTree: { status: nestedTree.statusCode },
   asset: { status: asset.statusCode },
@@ -414,8 +472,18 @@ test("an invalid repo name is refused before any database query", () => {
 
   const line = output.split("\n").find((row) => row.startsWith(sentinel));
   assert.ok(line, `the probe printed no result:\n${output}`);
-  const { invalid, valid, rootTree, bareTree, taggedTree, nestedTree, asset } =
-    JSON.parse(line.slice(sentinel.length));
+
+  const {
+    invalid,
+    valid,
+    rootTree,
+    bareTree,
+    allTree,
+    allBare,
+    taggedTree,
+    nestedTree,
+    asset,
+  } = JSON.parse(line.slice(sentinel.length));
 
   // 503 is the asset route reaching the dead database; 404 here would mean
   // it never routed at all and the image tests above prove nothing served
@@ -430,9 +498,19 @@ test("an invalid repo name is refused before any database query", () => {
   // was answered rather than merely unrouted. a tag nobody could resolve
   // redirects the same way, so no ref is special-cased
   assert.strictEqual(nestedTree.status, 503);
-  for (const answer of [rootTree, bareTree, taggedTree]) {
+  for (const [answer, ref] of [
+    [rootTree, "main"],
+    [bareTree, "main"],
+    [taggedTree, "v1.2.0"],
+  ] as const) {
     assert.strictEqual(answer.status, 301);
-    assert.strictEqual(answer.location, "/r/linklater");
+    assert.strictEqual(answer.location, `/r/linklater?ref=${ref}`);
+  }
+
+  // the full list survives the hop, on both spellings
+  for (const answer of [allTree, allBare]) {
+    assert.strictEqual(answer.status, 301);
+    assert.strictEqual(answer.location, "/r/linklater?ref=main&all=1");
   }
 
   assert.strictEqual(
@@ -477,6 +555,42 @@ test("a 404 page says what happened, then what to do", () => {
     ),
     "the copy no longer reaches the page through the escaping tag",
   );
+});
+
+const scopedFailures: Failure[] = [
+  noSuchFile("linklater", "src/nowhere.ts"),
+  noBlobPath("linklater"),
+  noSuchTree("linklater", "src/nowhere"),
+  noSuchRef("linklater", "nowhere"),
+  noSuchCommit("linklater", "0".repeat(40)),
+  noSuchChange("linklater", "src/nowhere.ts"),
+];
+
+const unscopedFailures: Failure[] = [
+  noSuchRepo("linklater"),
+  badRepoName,
+  unavailable,
+  noSuchRoute,
+];
+
+// a 404 names no place, so no error page carries a Path or the page grid;
+// the message's own link is the way out, back to the repo or the index
+test("an error page is one statement and one link back, never a Path", () => {
+  for (const [failures, back] of [
+    [scopedFailures, '<a class="t-mono" href="/r/linklater">Browse repo</a>'],
+    [unscopedFailures, '<a class="t-mono" href="/">All repos</a>'],
+  ] as const) {
+    for (const failure of failures) {
+      const markup = errorPage({ failure });
+      const where = failure.heading;
+
+      assert.ok(markup.includes('<h1 class="t-l">'), where);
+      assert.ok(markup.includes(back), `${where}: lost its way back`);
+      assert.ok(!markup.includes('class="list-nav"'), `${where}: has a Path`);
+      assert.ok(!markup.includes("page-side"), `${where}: has a sidebar`);
+      assert.ok(!markup.includes("page-body"), `${where}: sits in the grid`);
+    }
+  }
 });
 
 test("the tree cap holds, and show-all lifts it", () => {

@@ -4,10 +4,11 @@
 
 import { type CommitDetail, type DiffFile, hunks } from "../repos/commit.js";
 import { ageMarkup } from "./age.js";
-import { type Crumb, repoTrail } from "./breadcrumb.js";
-import { commitsLabel, shortShaLength } from "./commit-log.js";
+import { pathNav, repoTrail } from "./breadcrumb.js";
+import { shortShaLength } from "./commit-log.js";
 import { emptyState } from "./empty-state.js";
-import { changeHref, commitHref, commitsPath } from "./hrefs.js";
+import { plainName } from "./filename.js";
+import { changeHref, commitHref } from "./hrefs.js";
 import { html, type Raw, raw } from "./index.js";
 import { page } from "./page.js";
 import {
@@ -213,31 +214,29 @@ function title(commit: CommitDetail): string {
   return commit.subject === "" ? short(commit.sha) : commit.subject;
 }
 
-function head(view: CommitPage, linked: boolean): Raw {
-  const { commit } = view;
-  const sha = linked
-    ? html`<a class="t-mono" href="${commitHref(view.repo, commit.sha)}">${short(commit.sha)}</a>`
-    : html`${short(commit.sha)}`;
-
-  return html`<h1 class="t-item">${title(commit)}</h1>
-      <p class="t-mono sha">${sha}</p>
-      ${message(commit)}${meta(view)}`;
+function head(view: CommitPage): Raw {
+  return html`<h1 class="t-item">${title(view.commit)}</h1>
+      ${message(view.commit)}`;
 }
 
-function trail(view: CommitPage, file: string | null): Crumb[] {
-  const commit: Crumb[] = [
-    ...repoTrail(view.repo),
-    { label: commitsLabel, href: commitsPath(view.repo) },
-    {
-      label: short(view.commit.sha),
-      href: file === null ? null : commitHref(view.repo, view.commit.sha),
-    },
-  ];
+function side(view: CommitPage, file: string | null): Raw {
+  const { repo, commit } = view;
+  const sha = html`${short(commit.sha)}`;
 
-  return file === null ? commit : [...commit, { label: file, href: null }];
+  const trail =
+    file === null
+      ? [{ label: sha, href: null, container: false }]
+      : [
+          { label: sha, href: commitHref(repo, commit.sha), container: true },
+          { label: plainName(file), href: null, container: false },
+        ];
+
+  return html`<div class="page-side">
+          ${pathNav([...repoTrail(repo), ...trail])}
+        </div>`;
 }
 
-function shell(view: CommitPage, main: Raw, file: string | null): string {
+function shell(view: CommitPage, body: Raw, file: string | null): string {
   const { repo, commit } = view;
 
   return page({
@@ -247,8 +246,15 @@ function shell(view: CommitPage, main: Raw, file: string | null): string {
       file === null
         ? commitHref(repo, commit.sha)
         : changeHref(repo, commit.sha, file),
-    crumbs: trail(view, file),
-    main,
+    main: html`<div class="page-body">
+        <div class="page-head">
+          ${head(view)}
+        </div>
+        ${side(view, file)}
+        <div class="page-main">
+          ${meta(view)}${body}
+        </div>
+      </div>`,
   });
 }
 
@@ -265,8 +271,7 @@ function render(view: CommitPage, shape: Shape, candidates: number[]): string {
 
   return shell(
     view,
-    html`${head(view, false)}
-      ${fileList(view, shape, new Set(inlined), candidates.length)}
+    html`${fileList(view, shape, new Set(inlined), candidates.length)}
       ${diffs}`,
     null,
   );
@@ -344,12 +349,7 @@ function changeDocument(
       : html`${cutBlock(file, index, text, cut)}
       <p class="t-body">Read the rest of it with <code class="t-mono">git show ${view.commit.sha} -- ${file.path}</code></p>`;
 
-  return shell(
-    view,
-    html`${head(view, true)}
-      ${shown}`,
-    file.path,
-  );
+  return shell(view, shown, file.path);
 }
 
 function noDiff(view: CommitPage, file: DiffFile): string {
@@ -359,8 +359,7 @@ function noDiff(view: CommitPage, file: DiffFile): string {
 
   return shell(
     view,
-    html`${head(view, true)}
-      <h2 class="t-mono dpath">${file.path}</h2>
+    html`<h2 class="t-mono dpath">${file.path}</h2>
       ${emptyState(said)}`,
     file.path,
   );

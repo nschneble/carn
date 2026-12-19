@@ -3,5 +3,7 @@
   "steps": [
     { "kind": "click", "hint": { "role": "link", "text": "src/big.ts" } }
   ],
-  "expect": { "anyOf": [{ "selector": "p.sha a" }] }
+  "expect": {
+    "anyOf": [{ "selector": ".list-nav a[href^=\"/r/gantry/commits/\"]" }]
+  }
 }

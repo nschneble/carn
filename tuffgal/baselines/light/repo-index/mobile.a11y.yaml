@@ -6,8 +6,8 @@
       - /url: /
 - main:
   - heading "Repos" [level=1]
-  - table "5 Repos · Listed A→Z":
-    - caption: 5 Repos · Listed A→Z
+  - table "5 Repos":
+    - caption: 5 Repos
     - rowgroup:
       - row "Name Description and age":
         - columnheader "Name"

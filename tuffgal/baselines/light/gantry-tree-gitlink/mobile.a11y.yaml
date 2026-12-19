@@ -1,17 +1,21 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "gantry/main/vendor" [level=1]
+  - navigation "Path":
+    - paragraph: Path
     - list:
       - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
+        - link "gantry/":
           - /url: /r/gantry
-      - listitem: vendor
-- main:
-  - heading "vendor" [level=1]
+      - listitem:
+        - link "main/":
+          - /url: /r/gantry
+      - listitem: vendor/
   - table "1 Item":
     - caption: 1 Item
     - rowgroup:
@@ -19,9 +23,8 @@
         - columnheader "Name"
         - columnheader "Commit message and age"
     - rowgroup:
-      - row "lib Pinned Submodule pinned at a3f29c8":
+      - row "lib Pinned":
         - rowheader "lib Pinned"
-        - cell "Submodule pinned at a3f29c8"
 - contentinfo:
   - paragraph:
     - text: Càrn ·

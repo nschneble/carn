@@ -27,7 +27,7 @@
           - text: Plant it
           - time: 5h
           - text: ago
-  - navigation "Repo views":
+  - navigation "Go":
     - paragraph: Go
     - list:
       - listitem:

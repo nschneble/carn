@@ -592,7 +592,7 @@ build_seed() {
     printf 'export const mod%02d = %d;\n' "$i" "$i" > "$top/$NESTED_DIR/mod$(printf '%02d' "$i").ts"
   done
 
-  # over the computed source cap, which sits near 70 KB of source
+  # over the computed source cap, which sits near 58 KB of source
   seq 1 3000 \
     | awk '{ printf "export const item%04d = { id: %d, name: \"row %d\" };\n", $1, $1, $1 }' \
     > "$top/big.ts"
@@ -872,7 +872,13 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
     grep -qF "$cursor" "$work/log2.shas" \
       || wrong="$wrong page two doesn't begin at the cursor it was given;"
     scoped=$(fetch_page "/r/$REPO_NAME/commits?ref=topic" "$work/log-topic")
+    grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$work/log-topic.body" \
+      || wrong="$wrong the topic log's rev link drops ?ref=topic;"
+    tree_scoped=$(fetch_page "/r/$REPO_NAME/tree/topic/$NESTED_DIR" "$work/tree-topic")
+    grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$work/tree-topic.body" \
+      || wrong="$wrong the topic tree's rev link drops ?ref=topic;"
     [ "$scoped" = "200" ] || wrong="$wrong ?ref=topic answered $scoped;"
+    [ "$tree_scoped" = "200" ] || wrong="$wrong /tree/topic/$NESTED_DIR answered $tree_scoped;"
   fi
   if [ -n "$wrong" ]; then
     record FAIL 6 "$TITLE_6" "$wrong"
@@ -953,7 +959,7 @@ if require_daemon 8 "$TITLE_8" && require_seed 8 "$TITLE_8"; then
       refs -- \
       "a branch list is one for-each-ref, not one call per branch" \
       "a tag list is one for-each-ref too, over the tag namespace" \
-      "every row is three links to the log scoped to that ref" \
+      "every row is one link, in the name cell, to its own scoped log" \
       "one page render costs one spawn"
   fi
 fi
@@ -1098,15 +1104,15 @@ fi
 # 13
 # served over real http, not set into about:blank, so the audit measures
 # Carn Sans and Carn Mono rather than whatever the host falls back to
-contract 13 "zero axe violations across both render paths, on every new view" 151 "" \
+contract 13 "zero axe violations across both render paths, on every new view" 156 "" \
   axe
 
 # 14
-# PLAN 00 says every index view is a table, and this wave brought the code
-# to it. a ref row carries three links, so it washes whole and is covered
-# end to end; a one-link row washes its name cell and there is no overlay
-# anywhere, because a <tr> isn't a containing block for one in Safari
-readonly TITLE_14="both lists are tables with three links per row, and no overlay anywhere"
+# PLAN 00 says every index view is a table. a log row carries three links,
+# so it washes whole and is covered end to end; a ref row is one link, so
+# it washes its name cell. there is no overlay anywhere, because a <tr>
+# isn't a containing block for one in Safari
+readonly TITLE_14="both lists are tables with one link per row, and no overlay anywhere"
 if require_daemon 14 "$TITLE_14" && require_seed 14 "$TITLE_14"; then
   wrong=""
   for page in branches tags; do
@@ -1120,42 +1126,65 @@ if require_daemon 14 "$TITLE_14" && require_seed 14 "$TITLE_14"; then
   overlays=$(grep -cE '::after' src/html/styles.ts)
   [ "$overlays" = "0" ] \
     || wrong="$wrong the sheet carries $overlays ::after rule(s); an overlay sizes against the viewport in shipping Safari;"
-  grep -qE '^\.(log|refs) tbody tr:hover,' src/html/styles.ts \
-    || wrong="$wrong a three-link view no longer washes its row;"
+  grep -qE '^\.log tbody tr:hover,' src/html/styles.ts \
+    || wrong="$wrong the log's three-link row no longer washes whole;"
+  grep -qE '^\.refs tbody tr:hover,' src/html/styles.ts \
+    && wrong="$wrong a ref row washes whole again, over columns that take no click;"
+  grep -qE '^\.refs \.name:hover,' src/html/styles.ts \
+    || wrong="$wrong the sheet no longer washes a ref's name cell on hover;"
   if [ -n "$wrong" ]; then
     record FAIL 14 "$TITLE_14" "$wrong"
   else
-    contract 14 "$TITLE_14" 3 "both served lists are tables, three links per row" \
+    contract 14 "$TITLE_14" 3 "both served lists are tables, one link per row" \
       refs commit-log -- \
       "both lists are tables with a caption and a header row" \
-      "three links per row, one per cell, all to the ref's own log" \
+      "every row is one link, in the name cell, to its own scoped log" \
       "a row carries three links to the commit, one per cell"
   fi
 fi
 
 # 15
-# the trail is followed, not merely counted: an href that looks like a url
+# the Path is followed, not merely counted: an href that looks like a url
 # is the defect worth catching, and only a fetch tells them apart
-readonly TITLE_15="every breadcrumb ancestor on a deep blob resolves to a real route"
+readonly PATH_NAV='<nav class="list-nav" aria-labelledby="path-label">'
+readonly TITLE_15="every Path ancestor on a deep blob resolves to a real route"
 if require_daemon 15 "$TITLE_15" && require_seed 15 "$TITLE_15"; then
-  tr '\n' ' ' < "$work/blob-deep.body" \
-    | sed 's/.*<nav aria-label="Breadcrumb">//' \
-    | sed 's|</nav>.*||' > "$work/crumbs"
-  grep -oE 'href="[^"]+"' "$work/crumbs" | sed 's/href="//;s/"$//' > "$work/crumb.hrefs"
-  ancestors=$(grep -c . "$work/crumb.hrefs")
   wrong=""
   [ "$(cat "$work/blob-deep.status")" = "200" ] \
     || wrong="$wrong the deep blob answered $(cat "$work/blob-deep.status");"
+  grep -qF "$PATH_NAV" "$work/blob-deep.body" \
+    || wrong="$wrong the deep blob carries no Path nav;"
+  tr '\n' ' ' < "$work/blob-deep.body" \
+    | sed "s/.*$PATH_NAV//" \
+    | sed 's|</nav>.*||' > "$work/crumbs"
+  grep -qF '<p class="t-label" id="path-label">Path</p>' "$work/crumbs" \
+    || wrong="$wrong the Path nav carries no Path label;"
+  grep -qF '<ol role="list">' "$work/crumbs" \
+    || wrong="$wrong the Path isn't an <ol role=\"list\">;"
+  grep -oE 'href="[^"]+"' "$work/crumbs" | sed 's/href="//;s/"$//' > "$work/crumb.hrefs"
+  ancestors=$(grep -c . "$work/crumb.hrefs")
   [ "$ancestors" = "5" ] \
-    || wrong="$wrong the trail carries $ancestors ancestor link(s), wanted 5;"
-  grep -qF '<span aria-hidden="true"> » </span>' "$work/crumbs" \
-    || wrong="$wrong the separator isn't real aria-hidden dom text;"
-  grep -qF '<span class="here">deep.ts</span>' "$work/crumbs" \
-    || wrong="$wrong the current segment isn't an unlinked here span;"
-  grep -qF '<li class="fold" aria-hidden="true">' "$work/crumbs" \
-    || wrong="$wrong a six-segment trail renders no fold;"
-  grep -qF '<li class="mid">' "$work/crumbs" \
-    || wrong="$wrong no segment is marked as collapsible middle;"
+    || wrong="$wrong the Path carries $ancestors ancestor link(s), wanted 5;"
+  awk '{ gsub(/<\/li>/, "</li>\n"); print }' "$work/crumbs" \
+    | grep '<li' | sed 's/.*<li/<li/' > "$work/crumb.items"
+  while IFS= read -r item; do
+    case "$item" in *'<a '*) ;; *) continue ;; esac
+    label=$(printf '%s' "$item" | sed -E 's/<[^>]*>//g;s/[[:space:]]+$//')
+    case "$label" in
+      */) ;;
+      *) wrong="$wrong the ancestor \"$label\" doesn't end in \"/\";" ;;
+    esac
+  done < "$work/crumb.items"
+  current=$(grep -cF '<li aria-current="page">' "$work/crumb.items")
+  [ "$current" = "1" ] \
+    || wrong="$wrong the Path marks $current item(s) current, wanted 1;"
+  leaf=$(grep -F '<li aria-current="page">' "$work/crumb.items" | head -1)
+  case "$leaf" in
+    *'<a '*) wrong="$wrong the current item is a link;" ;;
+  esac
+  leaf_text=$(printf '%s' "$leaf" | sed -E 's/<[^>]*>//g;s/^[[:space:]]+//;s/[[:space:]]+$//')
+  [ "$leaf_text" = "deep.ts" ] \
+    || wrong="$wrong the current item reads \"$leaf_text\", wanted \"deep.ts\";"
   followed=0
   while IFS= read -r href; do
     [ -n "$href" ] || continue
@@ -1168,11 +1197,11 @@ if require_daemon 15 "$TITLE_15" && require_seed 15 "$TITLE_15"; then
   else
     contract 15 "$TITLE_15" 6 "$followed ancestor link(s) followed, all 200" \
       breadcrumb -- \
-      "the separator is real dom text, and every one is aria-hidden" \
-      "ancestors are links, and the current segment isn't one" \
+      "the Path nav is a labeled list, and the label is its own heading" \
+      "a container ends in a slash and the current item is unlinked" \
       "every path segment carries the tree route at its own depth" \
       "every ancestor link on a blob three levels deep answers 200" \
-      "the collapse drops the middle from the layout and the a11y tree" \
+      "an ancestor is a link that clears 24px; the current item is neither" \
       "the trail from a nested tree page climbs to the repo page"
   fi
 fi
@@ -1520,8 +1549,8 @@ if require_daemon 29 "$TITLE_29" && require_seed 29 "$TITLE_29"; then
   [ "$root_ref" = "301" ] || wrong="$wrong an empty tree path answered $root_ref, wanted 301;"
   [ "$bad_ref" = "404" ] || wrong="$wrong an unknown ref answered $bad_ref, wanted 404;"
   root_to=$(grep -i '^location:' "$work/tree-root.head" | sed 's/^[^:]*: *//' | tr -d '\r')
-  [ "$root_to" = "/r/$REPO_NAME" ] \
-    || wrong="$wrong the empty tree path points at '${root_to:-nothing}', wanted /r/$REPO_NAME;"
+  [ "$root_to" = "/r/$REPO_NAME?ref=main" ] \
+    || wrong="$wrong the empty tree path points at '${root_to:-nothing}', wanted /r/$REPO_NAME?ref=main;"
   for page in tree-blob tree-ref; do
     location=$(grep -i '^location:' "$work/$page.head" | tr -d '\r')
     [ -z "$location" ] || wrong="$wrong $page redirected: $location;"
@@ -1534,7 +1563,7 @@ if require_daemon 29 "$TITLE_29" && require_seed 29 "$TITLE_29"; then
       "a nested path lists its own entries, not the root's" \
       "the cap and the lift work at a nested depth too" \
       "a path that isn't a tree is nothing, never a redirect" \
-      "the tree root is the only redirect a page route makes"
+      "the tree root and the default ref are the only redirects a page route makes"
   fi
 fi
 
@@ -1576,24 +1605,28 @@ if require_daemon 30 "$TITLE_30" && require_seed 30 "$TITLE_30"; then
 fi
 
 # 32
-# revision round one, part A item 2: one heading treatment across the six
-# routes that carry no mark. blob already carried .t-item, so it is in the
-# sweep for completeness rather than because anything changed under it.
-# round two adds --title as an optional second class on the list pages'
-# titles (check 43 pins which pages carry it); the base face stays .t-item
-readonly TITLE_32="every visible page title renders .t-item, never .t-l or a .t-label h1"
+readonly TITLE_32="show pages carry a visible .t-item h1, list pages a .vh one, none .t-l or .t-label"
 if require_daemon 32 "$TITLE_32" && require_seed 32 "$TITLE_32"; then
   wrong=""
-  for page in blob-text tree log1 branches tags commit-big commit-one; do
-    grep -qE '<h1 class="t-item( t-item--title)?"' "$work/$page.body" \
-      || wrong="$wrong $page carries no visible .t-item heading;"
-    grep -qE '<h1 class="t-l"|<h1 class="t-label"' "$work/$page.body" \
+  for page in blob-text commit-big commit-one; do
+    h1=$(grep -oE '<h1 class="[^"]*"' "$work/$page.body" | head -1)
+    printf '%s' "$h1" | grep -qE '"([^"]* )?t-item[ "]' \
+      || wrong="$wrong $page carries no .t-item heading;"
+    printf '%s' "$h1" | grep -qE '"([^"]* )?vh[ "]' \
+      && wrong="$wrong $page hides its .t-item heading;"
+  done
+  for page in tree log1 branches tags; do
+    grep -qF '<h1 class="vh"' "$work/$page.body" \
+      || wrong="$wrong $page carries no .vh heading;"
+  done
+  for page in blob-text commit-big commit-one tree log1 branches tags; do
+    grep -qE '<h1 class="([^"]* )?t-(l|label)[ "]' "$work/$page.body" \
       && wrong="$wrong $page still carries a .t-l or .t-label h1;"
   done
   if [ -n "$wrong" ]; then
     record FAIL 32 "$TITLE_32" "$wrong"
   else
-    record PASS 32 "$TITLE_32" "blob, tree, log, branches, tags and commit all agree"
+    record PASS 32 "$TITLE_32" "blob and both commits show a .t-item title; tree, log, branches and tags a .vh one"
   fi
 fi
 
@@ -1605,7 +1638,7 @@ markup_only=$(grep -vE '^\s*//' src/html/ref-list.ts)
 wrong=""
 printf '%s' "$markup_only" | grep -qF '<table class="tbl refs">' \
   || wrong="$wrong ref-list.ts emits no table;"
-printf '%s' "$markup_only" | grep -qF '<caption class="vh">' \
+printf '%s' "$markup_only" | grep -qF '<caption class="' \
   || wrong="$wrong ref-list.ts emits no caption;"
 printf '%s' "$markup_only" | grep -qF '<th class="name" scope="row">' \
   || wrong="$wrong a ref row's first cell isn't its header;"
@@ -1702,8 +1735,8 @@ fi
 readonly TITLE_37="/r/:repo links to all three of commits, branches and tags"
 if require_daemon 37 "$TITLE_37" && require_seed 37 "$TITLE_37"; then
   wrong=""
-  grep -qF "<nav class=\"repo-nav\" aria-label=\"Repo views\">" "$work/show.body" \
-    || wrong="$wrong the repo page carries no repo nav;"
+  grep -qF "<nav class=\"list-nav\" aria-labelledby=\"go-label\">" "$work/show.body" \
+    || wrong="$wrong the repo page carries no Go nav;"
   grep -qF "href=\"/r/$REPO_NAME/commits?ref=main\"" "$work/show.body" \
     || wrong="$wrong the repo page doesn't link to the commit log;"
   grep -qF "href=\"/r/$REPO_NAME/branches\"" "$work/show.body" \
@@ -1776,8 +1809,8 @@ fi
 # the two-column file list is the one documented divergence. the name
 # width sits inside the 640 query, where the subject column takes the
 # other share; below it the name takes everything but the age. the drop
-# is the one per-view split, and it is a split by kind: .tree and .repos
-# carry description text, .log and .refs carry the row's link
+# is the one per-view split, and it is a split by kind: .tree, .repos and
+# .refs carry metadata, and .log carries the row's link
 readonly TITLE_41="one .tbl rule widths every three-column table, and only .files overrides"
 wrong=""
 sheet_flat=$(tr '\n' ' ' < src/html/styles.ts)
@@ -1786,10 +1819,10 @@ grep -A1 -E '^  \.tree \.c-name \{$' src/html/styles.ts | grep -qF 'width: 65%;'
   || wrong="$wrong .tbl's shared name column width is missing from the 640 query;"
 grep -qE '^\.tbl \.name \{$' src/html/styles.ts \
   && wrong="$wrong the name column is widthed outside the query, where no subject column exists;"
-printf '%s' "$sheet_flat" | grep -qE '\.repos \.msg, \.tree \.msg \{[[:space:]]*display: none;' \
-  || wrong="$wrong the description column is no longer dropped below the breakpoint;"
-printf '%s' "$sheet_flat" | grep -qE '\.(log|refs) \.msg[^{]*\{[^}]*display:' \
-  && wrong="$wrong a view whose subject is the row's link drops it at some width;"
+printf '%s' "$sheet_flat" | grep -qE '\.repos \.msg, \.refs \.msg, \.tree \.msg[^{]*\{[[:space:]]*display: none;' \
+  || wrong="$wrong the metadata column is no longer dropped below the breakpoint;"
+printf '%s' "$sheet_flat" | grep -qE '\.log \.msg[^{]*\{[^}]*display:' \
+  && wrong="$wrong the log, whose subject is the row's link, drops it at some width;"
 printf '%s' "$sheet_flat" | grep -qE '\.tbl \.age \{[[:space:]]*width: 46px;' \
   || wrong="$wrong .tbl's shared age column width is missing;"
 overrides=$(grep -cE '^\.(repos|tree|log|refs) \.(name|age) \{' src/html/styles.ts)
@@ -1832,40 +1865,37 @@ else
 fi
 
 # 43
-# part B: the title takes --ink-soft via a modifier class; the rows under
-# it keep the bare .t-item, so the marker appears exactly once per page
-readonly TITLE_43="every visible page title resolves to --ink-soft, and its rows stay --ink"
+readonly TITLE_43="every list page carries exactly one .vh h1 and no visible one"
 wrong=""
-tr '\n' ' ' < src/html/styles.ts \
-  | grep -qE '\.t-item--title \{[[:space:]]+color: var\(--ink-soft\);' \
-  || wrong="$wrong .t-item--title doesn't resolve to --ink-soft;"
 if require_daemon 43 "$TITLE_43" && require_seed 43 "$TITLE_43"; then
-  for page in tree branches tags; do
-    body="$work/$page.body"
-    [ -f "$body" ] || continue
-    count=$(occurrences "$body" 't-item--title')
-    [ "$count" = "1" ] \
-      || wrong="$wrong $page.body carries the title modifier $count times, wanted exactly 1;"
+  for page in tree log1 branches tags; do
+    headings=$(grep -oE '<h1[ >]' "$work/$page.body" | grep -c .)
+    hidden=$(grep -oE '<h1 class="([^"]* )?vh[ "]' "$work/$page.body" | grep -c .)
+    [ "$hidden" = "1" ] \
+      || wrong="$wrong $page carries $hidden .vh h1(s), wanted exactly 1;"
+    [ "$headings" = "$hidden" ] \
+      || wrong="$wrong $page carries $((headings - hidden)) visible h1(s), wanted none;"
   done
 fi
 if [ -n "$wrong" ]; then
   record FAIL 43 "$TITLE_43" "$wrong"
 else
-  record PASS 43 "$TITLE_43" "the modifier resolves to --ink-soft and marks exactly one heading per page"
+  record PASS 43 "$TITLE_43" "tree, log, branches and tags each title themselves once, for the a11y tree only"
 fi
 
 # 44
-# part C4: a sentence takes .t-note; .t-label holds captions, section
-# headings, and markers, chained with · or not
+# a sentence takes .t-note; .t-label holds captions, section headings,
+# and markers, chained with · or not
+readonly LABEL_SITES="blob-page.ts breadcrumb.ts commit-log.ts commit-page.ts go-nav.ts ref-list.ts repo-list.ts repo-show.ts tree-list.ts "
 readonly TITLE_44=".t-label only appears in templates as a caption or a label"
 wrong=""
-label_sites=$(grep -rl 'class="t-label"' src/html/*.ts | sed 's|.*/||' | sort | tr '\n' ' ')
-[ "$label_sites" = "repo-list.ts repo-show.ts tree-list.ts " ] \
-  || wrong="$wrong .t-label appears in $label_sites, wanted repo-list.ts, repo-show.ts and tree-list.ts;"
+label_sites=$(grep -lE 'class="([^"]* )?t-label[ "]' src/html/*.ts | sed 's|.*/||' | sort | tr '\n' ' ')
+[ "$label_sites" = "$LABEL_SITES" ] \
+  || wrong="$wrong .t-label appears in $label_sites, wanted $LABEL_SITES;"
 if [ -n "$wrong" ]; then
   record FAIL 44 "$TITLE_44" "$wrong"
 else
-  record PASS 44 "$TITLE_44" "the two table captions and repo-show.ts's labels are the only .t-label sites"
+  record PASS 44 "$TITLE_44" "only ${LABEL_SITES% } carry it"
 fi
 
 # 45
@@ -1874,14 +1904,14 @@ fi
 readonly TITLE_45="the repo nav entries resolve to the link color"
 wrong=""
 tr '\n' ' ' < src/html/styles.ts \
-  | grep -qE '\.repo-nav a \{[^}]*color: var\(--accent-text\);[^}]*text-decoration: underline;' \
-  || wrong="$wrong .repo-nav a doesn't resolve to --accent-text, underlined;"
-grep -A8 -E '^\.repo-nav a \{' src/html/styles.ts | grep -q -- '--ink-mid' \
-  && wrong="$wrong .repo-nav a still carries the old muted color;"
+  | grep -qE '\.list-nav a \{[^}]*color: var\(--accent-text\);[^}]*text-decoration: underline;' \
+  || wrong="$wrong .list-nav a doesn't resolve to --accent-text, underlined;"
+grep -A8 -E '^\.list-nav a \{' src/html/styles.ts | grep -q -- '--ink-mid' \
+  && wrong="$wrong .list-nav a still carries the old muted color;"
 if [ -n "$wrong" ]; then
   record FAIL 45 "$TITLE_45" "$wrong"
 else
-  record PASS 45 "$TITLE_45" ".repo-nav a resolves to --accent-text, underlined, like every other link"
+  record PASS 45 "$TITLE_45" ".list-nav a resolves to --accent-text, underlined, like every other link"
 fi
 
 # 46
@@ -1918,8 +1948,8 @@ fi
 # next reviser rediscovers it from the CSS instead of the reasoning
 readonly TITLE_48="BRAND documents the nav, the widened small caps rule, both mono deviations, and the note class"
 wrong=""
-grep -qF "### Repo nav" docs/BRAND.md \
-  || wrong="$wrong BRAND carries no Repo nav section;"
+grep -qF "### Go" docs/BRAND.md \
+  || wrong="$wrong BRAND carries no Go section;"
 grep -qF "take the link treatment" docs/BRAND.md \
   || wrong="$wrong BRAND doesn't record the nav's link treatment;"
 grep -qF "the name column, not the filename" docs/BRAND.md \

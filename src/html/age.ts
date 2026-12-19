@@ -35,7 +35,12 @@ export function ageMarkup(label: string, at: Date, now: Date): Raw {
 
 export type StampVerb = "Created" | "Updated";
 
+// a row's age, and the tail of every stamp
+export function ago(at: Date, now: Date): Raw {
+  return html`<time datetime="${at.toISOString()}">${age(at, now)}</time> ago`;
+}
+
 // the index row and the about line say this identically, by construction
 export function stamp(verb: StampVerb, at: Date, now: Date): Raw {
-  return html`${verb} <time datetime="${at.toISOString()}">${age(at, now)}</time> ago`;
+  return html`${verb} ${ago(at, now)}`;
 }

@@ -175,13 +175,10 @@ body {
 .t-item {
   font-variation-settings: "wdth" 110, "wght" 700;
   font-feature-settings: "case" 1;
+  font-weight: 700;
   font-size: clamp(1.05rem, 2.5vw, 1.42rem);
   line-height: 1.18;
   overflow-wrap: anywhere;
-}
-
-.t-item--title {
-  color: var(--ink-soft);
 }
 
 .t-body {
@@ -200,10 +197,13 @@ body {
   color: var(--ink-faint);
 }
 
+.refs > caption.t-label,
 .repos > caption.t-label,
-.tree > caption.t-label {
+.tree > caption.t-label,
+.log > caption.t-label {
   text-align: left;
   padding: 0 var(--s2);
+  border-bottom: 1px solid var(--rule);
 }
 
 /* a short explanatory sentence */
@@ -216,6 +216,7 @@ body {
 .t-micro {
   font-family: var(--f-mono);
   font-size: 9.5px;
+  font-weight: 400;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ink-faint);
@@ -385,16 +386,14 @@ body {
 }
 
 .tbl thead th {
-  border-bottom: 1px solid var(--rule-soft);
   padding: 0 var(--s2) var(--s2) 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tbl.repos thead,
-.tbl.tree thead {
-  border-bottom: 1px solid var(--rule);
+.tbl thead th:not(.vh) {
+  border-bottom: 1px solid var(--rule-soft);
 }
 
 .tbl thead .age,
@@ -419,9 +418,7 @@ body {
 
 /* every cell here is a link */
 .log tbody tr:hover,
-.log tbody tr:focus-within,
-.refs tbody tr:hover,
-.refs tbody tr:focus-within {
+.log tbody tr:focus-within {
   background: var(--sunk);
 }
 
@@ -434,6 +431,8 @@ body {
 
 .repos .name:hover,
 .repos .name:focus-within,
+.refs .name:hover,
+.refs .name:focus-within,
 .tree .name:hover,
 .tree .name:focus-within {
   background: var(--accent-fill);
@@ -457,11 +456,13 @@ body {
 }
 
 .repos .msg > *,
+.refs .msg > *,
 .tree .msg > * {
   min-height: 0;
 }
 
 .repos .msg,
+.refs .msg,
 .tree .msg {
   vertical-align: middle;
 }
@@ -477,13 +478,22 @@ body {
 
 /* name is link text + row's a11y name, so it wraps not truncates */
 
-.repos .name > * {
+.repos .name > *,
+.page-body .refs .name > *,
+.page-body .tree .name > *,
+.page-head .name > * {
   font-size: clamp(1.75rem, 7.5vw, 3rem);
   color: var(--ink);
 }
 
+.page-body .tree .is-dir .name > * {
+  color: var(--accent);
+}
+
 .repos .name:hover > *,
 .repos .name:focus-within > *,
+.refs .name:hover > *,
+.refs .name:focus-within > *,
 .tree .name:hover > *,
 .tree .name:focus-within > * {
   background: var(--accent-fill);
@@ -525,7 +535,9 @@ body {
 
 /* metadata goes below the breakpoint; a subject that is a link stays */
 .repos .msg,
-.tree .msg {
+.refs .msg,
+.tree .msg,
+.tree .pin {
   display: none;
 }
 
@@ -543,17 +555,21 @@ body {
 }
 
 .repos .c-name,
+.refs .c-name,
 .tree .c-name {
   width: 100%;
 }
 
 @media (min-width: 640px) {
   .repos .msg,
-  .tree .msg {
+  .refs .msg,
+  .tree .msg,
+  .tree .pin {
     display: table-cell;
   }
 
   .repos .c-name,
+  .refs .c-name,
   .tree .c-name {
     width: 65%;
   }
@@ -734,7 +750,6 @@ Two font families across nine roles. Carn Sans carries identity. Carn Mono carri
 | .t-xl          | Linklater                              |
 | .t-l           | Merge button                           |
 | .t-item        | src/components/Button.tsx              |
-| .t-item--title | Branches                               |
 | .t-m           | Ownership and admins                   |
 | .t-body        | Save links now, read them later        |
 | .t-label       | Bug/feature                            |
@@ -750,20 +765,13 @@ Two font families across nine roles. Carn Sans carries identity. Carn Mono carri
 
 ### List titles
 
-On the file tree, branch/tag lists, and repo index, the <h1> and the rows underneath are both styled with `.t-item`, so `.t-item--title` distinguishes with `--ink-soft` on the title (to contrast `--ink` on the rows).
-
-This doesn't negatively affect the contrast ratios:
-
-- Dark mode `--ink-soft` against `--ground` is **11.61:1**
-- Light mode `--ink-soft` against `--ground` is **9.99:1**
-
-Since the `.t-item--title` modifier only applies when a title and its rows would otherwise be difficult to distinguish, it's absent both when nothing sits underneath and when what sits underneath is rendered in Carn Mono.
+A list page titles itself with a visually hidden `<h1>`. On screen, the Path's current item and the table's caption say what the page is, so no title in the display face sits over rows set in the same face, and the rows keep it to themselves. A show page's title is visible, since nothing under a blob's filename or a commit's subject competes with it.
 
 ### Small caps
 
 Carn Sans has no `smcp`, so a row's name column uses compensated synthetic small caps. Browser synthesis also scales the stems, which leaves the faked caps visibly lighter than ones beside them. The whole name always goes in a `.caps` span, uppercased by CSS at full size. Whether anything nests inside that span depends on what data the column is holding.
 
-**A path or a filename splits positionally:** A tree row's entry, a tree or blob heading. This is `pathName()`. The extension, everything from the last dot of the name's final segment, goes in an `.sc` span nested inside the `.caps` span, at 79% size with weight and width raised so the stems match. Case is never read, so `README.md` and `package.json` divide the same way. A name with no dot is all stem and carries no `.sc` span. A leading dot is the extension's own separator, not a stem: `.env` is an empty stem and one `.sc` run carrying `.env` entirely.
+**A path or a filename splits positionally:** A tree row's entry, the blob heading. This is `pathName()`. The extension, everything from the last dot of the name's final segment, goes in an `.sc` span nested inside the `.caps` span, at 79% size with weight and width raised so the stems match. Case is never read, so `README.md` and `package.json` divide the same way. A name with no dot is all stem and carries no `.sc` span. A leading dot is the extension's own separator, not a stem: `.env` is an empty stem and one `.sc` run carrying `.env` entirely.
 
 **A ref or repo name never splits:** A branch, a tag, the repo index. This is `plainName()`, and it's a separate function: a ref has no extension, so a dot in one is an ordinary character and a slash isn't a path separator. The tag `v1.1.0` is entirely in `.caps`, as are the branch `release/2.0` and the repo `example.com`. `plainName()` emits no `.sc` span under any input.
 
@@ -806,8 +814,8 @@ _Hairlines · one spacing scale · no boxes around content_
 - **Spacing:** 4 · 8 · 12 · 16 · 22 · 30 · 44 · 62 · 84. Use `gap`, not margins.
 - **Measure:** 66ch for prose. Never wider.
 - **Page:** 1160px max, 22px gutters.
-- **Content column:** A single centered column at every width.
-- **Rules:** 1px. `--rule` between sections, `--rule-soft` between rows, `--ink` under a heading that opens a table, `--ink-mid` around a field or chip, where the hairline is the component's only boundary. Under `prefers-contrast: more` the first two move onto the ink ramp.
+- **Content column:** One column below 640px. From 640px, the repo page and every repo-scoped view add a 168px sidebar beside it.
+- **Rules:** 1px. `--rule` between sections and under a table's caption, `--rule-soft` between rows and under a visible header row, `--ink` above a meta block, `--ink-mid` around a field or chip, where the hairline is the component's only boundary. Under `prefers-contrast: more` the first two move onto the ink ramp.
 - **Radius:** 0 everywhere. Except the chip, which is a full pill.
 - **Shadow:** None.
 - **Motion:** None. Hover and focus change instantly. Speed is the smoothness.
@@ -815,7 +823,7 @@ _Hairlines · one spacing scale · no boxes around content_
 
 **Content is separated by rules, not contained in boxes.** A card with a border around it is almost always a row with a hairline under it.
 
-There were originally designs for a 168px sidebar (above 820px) to accompany the content column, but it got lost in the Phase 1 shuffle. It will be restored in an upcoming design pass.
+**The sidebar is for navigation.** It came back in the address phase at 640px rather than the original 820px, and it holds the repo page's Go nav and the Path on every other repo-scoped view. Below 640px it stacks into the column: above the table on a list page, and under the title on a show page.
 
 ## 05 · Components
 
@@ -871,11 +879,11 @@ The chip carrying the current value takes `.chip--current`, a modifier class rat
 
 _Anything that looks like a table is a table._ Use accent tokens and trailing slashes for directories. Display up to sixteen rows before truncating with a "Show all" link.
 
-**Every index view is a `<table class="tbl">`:** the file tree, the repo index, the commit log, the branch and tag lists, and the commit page's file list. Each carries a `<caption class="vh">`, a `<thead>` of `<th scope="col">`, and a `<th scope="row">` holding the name. The caption and the header row aren't decoration; with CSS off they're what labels the table and names its columns, which are the terminal-browser and email-client use cases. The name cell is a `<th scope="row">` rather than a `<td>` because it's the row's header, announced alongside every other cell in that row.
+**Every index view is a `<table class="tbl">`:** the file tree, the repo index, the commit log, the branch and tag lists, and the commit page's file list. Each carries a `<caption>`, a `<thead>` of `<th scope="col">`, and a `<th scope="row">` holding the name. The file tree, repo index, branch and tag lists, and commit log show their caption as a `.t-label` with a `--rule` under it, a count where there is one ("16 Items") and "Commits" on the log, and hide their header row with `.vh`. The commit page's file list does the reverse: a hidden caption over a visible header row with a `--rule-soft` under it. The caption and the header row aren't decoration; with CSS off they're what labels the table and names its columns, which are the terminal-browser and email-client use cases. The name cell is a `<th scope="row">` rather than a `<td>` because it's the row's header, announced alongside every other cell in that row.
 
 **The trailing slash is real text in the DOM**, never `content: "/"`. Generated content can't be selected, isn't found by Ctrl-F, and vanishes with CSS off.
 
-**The wash covers only what's clickable.** `.tbl tbody th > *, .tbl tbody td > *` takes `display: block` and the row's padding, so a cell's own link fills its own cell. Where a row holds three links, e.g. the commit log and the branch and tag lists, all three pointing at the same commit, the row is covered end to end, so the row is the target and `.log tbody tr:hover, .refs tbody tr:hover` wash the whole `<tr>`. It's also why the subject and age can be links, which a whole-row anchor would forbid. When a row holds one link, e.g. the file tree, the repo index, and the commit page's file list, whose remaining columns are plain text, the target is the name cell, and `.tree tbody .name:hover`, `.repos tbody .name:hover`, `.files tbody .name:hover` wash exactly that cell.
+**The wash covers only what's clickable.** `.tbl tbody th > *, .tbl tbody td > *` takes `display: block` and the row's padding, so a cell's own link fills its own cell. Where a row holds three links, e.g. the commit log, all three pointing at the same commit, the row is covered end to end, so the row is the target and `.log tbody tr:hover` washes the whole `<tr>`. It's also why the subject and age can be links, which a whole-row anchor would forbid. When a row holds one link, e.g. the file tree, the repo index, the branch and tag lists, and the commit page's file list, whose remaining columns are plain text, the target is the name cell, and `.tree .name:hover`, `.repos .name:hover`, `.refs .name:hover`, `.files tbody .name:hover` wash exactly that cell.
 
 **Why not have the wash cover the entire row?** An `::after` at `inset: 0` on the name's link, absolutely positioned against a `position: relative` `<tr>`, so a single link covers the row, doesn't work at all in Safari. A `<tr>` isn't a containing block for an absolutely positioned descendant, so the pseudo-element sizes against the initial containing block; the row stays washed wherever the pointer is, and the hit area becomes the viewport. Fixed in WebKit 240961 on 11 April 2026, but not yet widely propagated, though Playwright's bundled WebKit carries the fix. **No containing-block-forcing trick replaces it either.** `clip-path: inset(0)` works but costs intermittent border loss in Safari, and the design relies on hairline rules between rows. Moving the wash onto the cell is the fix, not a different overlay. The focus ring is drawn with `outline-offset: -2px` so it lands inside the cell rather than bleeding into the next column.
 
@@ -885,11 +893,11 @@ _Anything that looks like a table is a table._ Use accent tokens and trailing sl
 
 **Table layouts are always `fixed`, never `auto`.** Specify columns as fixed or percentage widths. For example, age is 46px, name is 65%, and subject is the rest. Name isn't `calc((100% - 46px) * 0.7)`. Yes, this means that it's precise width will vary slightly with screen width, and that's okay.
 
-**Below 640px, drop the middle column on views where it's just metadata.** This affects the file tree and repo index. **The commit log and branch/tag lists always keep their middle columns.** Each list contains links in the middle column that aren't available elsewhere. **The rule is whether the column is reachable elsewhere.**
+**Below 640px, drop the metadata column on views where the name is a row's only link.** This affects the file tree, the repo index, and the branch and tag lists, and the tree drops a submodule's pinned SHA along with it. **The commit log always keeps every column**, because its subject and age cells are links of their own. **The rule is whether the column holds a link.**
 
-**Every table cell has content.** Even "empty" ones. A cell without any elements isn't rendered and essentially screws up the layout. `tree-list.ts` and `ref-list.ts` are two places a cell can legitimately be empty, and both contain a bare `<span>`.
+**Every table cell has content.** Even "empty" ones. A cell without any elements isn't rendered and essentially screws up the layout. `tree-list.ts` is the one place a cell can legitimately be empty, for a path the bounded log walk didn't attribute, and it contains a bare `<span>`. A ref with no subject says *No subject*, the way the repo index says *No description*.
 
-The commit page's file list is the one table shape that legitimately diverges from the nom. It's two columns: a name and fixed-width `+N −N` count.
+The commit page's file list is the one table shape that legitimately diverges from the norm. It's two columns: a name and fixed-width `+N −N` count.
 
 ### Meta blocks
 
@@ -909,39 +917,29 @@ _Filled for live states, quiet for terminal ones._ No color coding.
 
 Both variants carry a 1px border in their own fill color. The words inside are what carry the state; a tag that loses its fill and keeps its border still reads "Merged."
 
-### Breadcrumbs
+### Path
 
-_The masthead line, extended._ The wordmark at the top left of each page is the breadcrumb's first segment: `Càrn` on index pages, `Càrn » linklater » src » index.ts` on blobs.
+_Where a page sits in its repo, top-down, in the sidebar._ The masthead is the wordmark alone. Every page inside a repo carries a Path instead of a breadcrumb trail, except the repo page itself and an error page: a 404 names no place, and its message already links back to the repo.
 
-**Ancestors are links styled with `--ink-mid` tokens.** The current segment isn't a link and is styled with a different token and weight. Ancestor links are underlined on hover and focus.
+**It reads top-down, the repo first and the page itself last.** A tree reads `linklater/ main/ apps/ web/`, and a blob ends in `index.ts`. The log ends in `Commits` under its rev, a branch or tag list in `Branches` or `Tags` under the repo, and a commit in its short SHA. A file in a commit hangs under that SHA as one segment holding the whole path. Entries are mono, uppercased by CSS like every other label.
 
-**The separator key is `»`.** It's always real text in the DOM, never `content:`, i.e. the same rule as the directory trailing slash. Each separator has `aria-hidden="true"`, so the a11y name is the path and not the punctuation.
+**Ancestors are links; the current item isn't.** Ancestors take the link treatment, `--accent-text` and underlined. The current item is an `<li aria-current="page">` in `--ink`, with no link.
 
-**Every path segment is navigable.** `src` goes to the tree at that path.
+**A container ends in a slash.** The repo, the rev, every directory, and a SHA with a file under it. The slash is real text in the DOM, the same rule as a directory's trailing slash in a table.
 
-**Start truncating segments when you get below 640px.** Always keep the first two segments: Càrn and repo name, and the last two: parent and current segment.
+**The rev links to the root tree at that rev.** That's `/r/:repo` on the default branch and `/r/:repo?ref=` on anything else, never the commit log.
 
-```
-# > 640px
-Càrn » linklater » apps » web » src » components » ThemeEditor » index.ts
+**Nothing truncates.** Each entry is its own line in the 168px column, and a long name wraps anywhere rather than pushing the page sideways. Each line is 24px tall, which lifts a 12px link to the 24px `target-size` without padding.
 
-# < 640px
-Càrn » linklater » … » ThemeEditor » index.ts
-```
+**Zero JavaScript.** It's `<nav class="list-nav" aria-labelledby="path-label">`, a `.t-label` reading "Path", and an ordered list. It doesn't replace the page's `<h1>`.
 
-The site and repo never drop, nor the current segment or its parent. Everything between collapses to a single ellipsis (`…`) rather than shedding one ancestor at a time as the width narrows.
-
-**Zero JavaScript.** Render every segment and swap which set displays on the media query. The collapsed segments are `display: none`, so they leave the a11y tree along with the layout.
-
-It carries `<nav aria-label="Breadcrumb">` and an ordered list. It doesn't replace the page's `<h1>`.
-
-### Repo nav
+### Go
 
 _Commits, branches, and tags._
 
-The repo page carries the only way to visit commit logs, branches, and tags. `<nav aria-label="Repo views">` wraps three entries. **The entries take the link treatment**, the same as every other link in the product. Mono, uppercase, and letter-spaced already marks them as navigation. `commitsHref` and `refsHref` are the only correct sources for the three URLs. Each link is `inline-block` with its own padding, not inline text, so it clears the appropriate `target-size`.
+The repo page carries the only way to visit commit logs, branches, and tags: `<nav class="list-nav" aria-labelledby="go-label">`, labeled "Go", in the sidebar the Path uses everywhere else. **The entries take the link treatment**, the same as every other link in the product. Mono, uppercase, and letter-spaced already marks them as navigation. `commitsHref` and `refsHref` are the only correct sources for the three URLs, and Commits follows the rev in view. Each entry sits on a 24px line, so its link clears the appropriate `target-size`.
 
-**As of Phase 1e, repo nav is only on the repo page**, which means there's never a current page in the nav. A later phase that carries the nav onto the destination pages marks the current entry with `aria-current="page"` and the chip's `.chip--current` precedent, keeping it as an active link, unlike how the breadcrumb unlinks its current segment.
+**Go is only on the repo page**, which means there's never a current page in the nav. A later phase that carries it onto the destination pages marks the current entry with `aria-current="page"` and the chip's `.chip--current` precedent, keeping it as an active link, unlike how the Path unlinks its current item.
 
 ### Focus and utility classes
 

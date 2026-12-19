@@ -1,14 +1,9 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "No change here" [level=1]
   - paragraph: That commit doesn't change src/nope.ts. Check the path, or read the whole commit.

@@ -391,21 +391,21 @@ test("no table element carries an authored display override", () => {
   );
 
   // the exemption isn't a dead branch: the sheet really does hide the
-  // description column below the breakpoint and hand it back above one
+  // metadata column below the breakpoint and hand it back above one
   assert.match(
     stylesheet,
-    /\.repos \.msg,\n\.tree \.msg \{\n {2}display: none;\n\}/,
+    /\.repos \.msg,\n\.refs \.msg,\n\.tree \.msg,\n\.tree \.pin \{\n {2}display: none;\n\}/,
     "nothing in the sheet takes the exemption, so it excuses only a future mistake",
   );
 
   assert.match(
     stylesheet,
-    /\.repos \.msg,\n {2}\.tree \.msg \{\n {4}display: table-cell;\n {2}\}/,
+    /\.repos \.msg,\n {2}\.refs \.msg,\n {2}\.tree \.msg,\n {2}\.tree \.pin \{\n {4}display: table-cell;\n {2}\}/,
   );
 
-  // the two views whose middle column is a link are hidden at no width: a
+  // the log's middle column is a link, so it's hidden at no width: a
   // dropped subject there is the row's only way to reach that commit
-  assert.doesNotMatch(stylesheet, /\.(log|refs) \.msg[^{]*\{[^}]*display:/);
+  assert.doesNotMatch(stylesheet, /\.log \.msg[^{]*\{[^}]*display:/);
 });
 
 // the wash covers what is clickable and never more, so which shape a view
@@ -425,9 +425,7 @@ test("the wash covers what takes a click, by row or by cell", () => {
   );
 
   assert.match(
-    rule(
-      ".log tbody tr:hover,\n.log tbody tr:focus-within,\n.refs tbody tr:hover,\n.refs tbody tr:focus-within",
-    ),
+    rule(".log tbody tr:hover,\n.log tbody tr:focus-within"),
     /background: var\(--sunk\);/,
   );
   assert.match(

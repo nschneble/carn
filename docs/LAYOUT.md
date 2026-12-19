@@ -60,20 +60,18 @@ These three details carry the "filenames in small caps" effect, **defined in BRA
 
 _Sixteen rows · show-all · header image above_
 
-Filenames use the display font face. The repo name is a visually hidden `<h1>`: the header image or generated mark carry the page identity on screen, and `.vh` keeps the name accessible. Directories render in `--accent-text` with a trailing slash.
+Filenames use the display font face. The repo name is a visually hidden `<h1>`: the header image or generated mark carry the page identity on screen, and `.vh` keeps the name accessible. Directories render in the accent color with a trailing slash: `--accent` at display size on a tree page, `--accent-text` at item size in the repo page's tree.
 
-A list view without a header image or generated mark has no page identity, so its `<h1>` is visible and takes the display font face at item size. This is the same treatment §06 gives the blob view. `.t-label` is a caption class and never a page title. `.t-l` is headline size and belongs to a page whose whole content is one statement: the error page today, the create view when it lands.
-
-Visible titles over item rows with the same look-and-feel need additional differentiation, hence `.t-item--title`. The file tree, branch/tag lists, and repo index page all utilize the modifier. A show page's title doesn't though, because there's nothing under a blob's filename or a commit's subject that needs distinction.
+A list view without a header image or generated mark titles itself with a `.vh` `<h1>` too. On screen, the Path's current item and the table's caption say what the page is, and the rows keep the display face to themselves. A show view's title stays visible; §06 covers the blob. `.t-label` is a caption class and never a page title. `.t-l` is headline size and belongs to a page whose whole content is one statement: the error page today, the create view when it lands.
 
 > _Derived from a [pre-build mockup](https://claude.ai/code/artifact/6a95e6fc-3a60-416b-a496-b713a5005be1). The shipped components have now superseded these designs._
 
 The items are the headline:
 
 - **Default rows:** **16**, then `Show all [N] →`. The median repo root holds ~15 entries with 8-9 directories, so sixteen shows most file trees whole and always reaches the files.
-- **Hit area:** Comes in two flavors. The commit log and branch/tag lists have links in all three column cells. Each cell's link fills its own cell, so there's three separately focusable targets. These rows wash `--sunk` across the whole `<tr>`. The file tree, repo index, and commit page's file list have one link per row, the name, and the rest of each row is plain text. The target is the name cell and the wash only covers that cell's clickable area. File rows link to `/r/:repo/blob/:rev/*` and directory rows link to `/r/:repo/tree/:rev/*`. The only exception is a gitlink name; a submodule is pinned and isn't browsable.
+- **Hit area:** Comes in two flavors. The commit log has links in all three column cells. Each cell's link fills its own cell, so there's three separately focusable targets. These rows wash `--sunk` across the whole `<tr>`. The file tree, repo index, branch/tag lists, and commit page's file list have one link per row, the name, and the rest of each row is plain text. The target is the name cell and the wash only covers that cell's clickable area. File rows link to `/r/:repo/blob/:rev/*` and directory rows link to `/r/:repo/tree/:rev/*`. The only exception is a gitlink name; a submodule is pinned and isn't browsable.
 - **Directories:** Accent color, sorted first, with a trailing slash.
-- **Table columns:** A `<table class="tbl">` at `table-layout: fixed` with columns widths as simple pixels and percentages. **Below 640px, the file tree and repo index page don't render their description column.**
+- **Table columns:** A `<table class="tbl">` at `table-layout: fixed` with columns widths as simple pixels and percentages. **Below 640px, the file tree, repo index, and branch/tag lists don't render their metadata column, and the tree drops a submodule's pinned SHA.**
 - **Truncation:** Per column rules. The name column never truncates; it always wraps and breaks only when it genuinely can't fit on one line, which is rare. Metadata columns, such and description and subject, always truncate with ellipses.
 
 _The repo index page and issue/PR lists are styled identically: items in the display font face, metadata in monospace fonts on the right side._
@@ -150,13 +148,13 @@ _The second button isn't a button. Pushing to a repository that doesn't exist cr
 
 _The show shape, applied to files_
 
-A blob page is the show view with a file as its subject; the filename is rendered in the display font face, visibly in small caps, as the `<h1>`. The file tree, commit log, and branches/tags carry no mark either, and §02 gives all four the same visible `.t-item` treatment.
+A blob page is the show view with a file as its subject; the filename is rendered in the display font face, visibly in small caps, as the `<h1>`. The file tree, commit log, and branches/tags carry no mark either, but they're lists: §02 hides their `<h1>` and lets the Path and caption name them. The blob's title stays visible.
 
-The path renders through `pathName()`, the same function the file rows use. A breadcrumb ends in the filename.
+The `<h1>` is the filename alone, rendered through `pathName()`, the same function the file rows use. Where the file lives is the Path's job, and the Path ends in the same name.
 
-- **Metadata:** Size, lines, and language in the meta block. A file that isn't shown carries size and type instead.
+- **Metadata:** An about line under the filename, like the repo page's: size and line count, chained with `·`, over the language. A file that isn't shown carries its size over its type instead.
 - **The source block:** `<pre class="src" tabindex="0" role="region" aria-labelledby>`. Never a `<div tabindex="0">` around the `<pre>`, which fails `focus-order-semantics`. The `tabindex` is unconditional. The server can't know whether the longest line will overflow at the reader's viewport and font metrics, and a scrollable region that can't be focused fails 2.1.1.
-- **No line numbers.** Nothing goes inside `<pre>` but the file's own bytes.
+- **Line numbers are generated.** Each line sits in a `<span class="line">`, and its number is a CSS counter in `::before` with `user-select: none` and an empty alt, so a copy, a find, and a screen reader only ever get the file's own bytes. A highlight.js span that crosses a newline is closed at the end of its line and reopened at the start of the next.
 - **Four tones.** `--ink` for code, `--ink-soft` for literals, `--ink-mid` for comments, and `--accent-text` at `"wght" 500` for keywords and types. Not `--accent`, which misses 4.5:1 in light mode at code size, and never `--ink-faint`.
 - **The cap is computed.** `Remaining bytes = budget − (fonts + served stylesheet + chrome)`, measured as wire bytes at gzip level 5. The source is cut on a line boundary and then highlighted; cutting the rendered HTML would sever a scope's `<span>` and the browser would repair the document by restructuring everything after the cut.
 - **The truncation notice isn't the escape hatch.** `Showing the first [M] lines of [N]` renders whenever a file is cut, regardless of whether `CARN_RAW_ORIGIN` is set. Without it, a truncated file (at MLP) stops at the preview.
