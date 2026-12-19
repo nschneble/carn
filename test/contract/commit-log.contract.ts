@@ -403,7 +403,7 @@ test("a row carries three links to the commit, one per cell", () => {
   );
   // the Age column header names the cell, so no vh label in it
   assert.doesNotMatch(markup, /<span class="vh">(Age|Committed) <\/span>/);
-  assert.ok(markup.includes('<caption class="vh">Commits</caption>'));
+  assert.ok(markup.includes('<caption class="t-label">Commits</caption>'));
   assert.strictEqual([...markup.matchAll(/<h1[ >]/g)].length, 1);
 });
 

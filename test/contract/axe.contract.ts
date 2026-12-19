@@ -250,8 +250,8 @@ const states = {
   "blob-image": blobDocument({ blob: imageBlob, rawOrigin }),
 
   // sheetWire squeezes the budget until the page truncates; this line
-  // holds from 28,849 to 28,917
-  "blob-cut": blobDocument({ rawOrigin, sheetWire: 28_906 }),
+  // holds from 28,850 to 28,918
+  "blob-cut": blobDocument({ rawOrigin, sheetWire: 28_884 }),
 
   "blob-binary": blobDocument({
     blob: binaryBlob("media/clip.mp4", 4_404_019),
@@ -591,23 +591,23 @@ const contrastNodes: Record<string, number> = {
   "show-empty": 11,
   "show-header": 108,
   "not-found": 7,
-  "no-file": 9,
+  "no-file": 7,
   blob: 77,
   "blob-cut": 15,
   "blob-image": 12,
   "blob-binary": 13,
-  commits: 59,
-  "commits-tail": 37,
+  commits: 57,
+  "commits-tail": 35,
   "commits-none": 9,
-  commit: 42,
-  "commit-cut": 137,
-  "commit-binary": 22,
-  "commit-file": 38,
-  branches: 32,
-  "branches-cut": 32,
+  commit: 41,
+  "commit-cut": 136,
+  "commit-binary": 21,
+  "commit-file": 37,
+  branches: 40,
+  "branches-cut": 40,
   "branches-none": 8,
-  "branches-quiet": 16,
-  tags: 25,
+  "branches-quiet": 20,
+  tags: 30,
   "tags-none": 8,
   tree: 53,
   "tree-cut": 77,
@@ -616,6 +616,9 @@ const contrastNodes: Record<string, number> = {
 };
 
 const foldedContrastNodes: Record<string, number> = {
+  branches: 16,
+  "branches-cut": 16,
+  "branches-quiet": 11,
   gallery: 58,
   hover: 9,
   populated: 9,
@@ -623,6 +626,7 @@ const foldedContrastNodes: Record<string, number> = {
   "show-all": 102,
   "show-bare": 34,
   "show-header": 63,
+  tags: 15,
   tree: 26,
   "tree-all": 71,
   "tree-cut": 32,
@@ -756,8 +760,8 @@ test("every link in a ref row reaches a target-size verdict", async (t) => {
     );
     assert.strictEqual(
       rows,
-      branches.length * 3,
-      `${path.name}: target-size settled ${rows} of the ${branches.length * 3} links ${branches.length} ref rows carry`,
+      branches.length,
+      `${path.name}: target-size settled ${rows} of the ${branches.length} links ${branches.length} ref rows carry`,
     );
     t.diagnostic(`${path.name}: ${rows} ref row targets settled`);
   }
@@ -1209,7 +1213,7 @@ test("a gitlink row is inert", async () => {
 
 const tableWidths = [320, narrowWidth, wideWidth];
 const tablePaths = ["/populated", "/tree", "/commits", "/branches", "/commit"];
-const tableColumns: Record<number, number> = { 320: 5, 375: 5, 1440: 5 };
+const tableColumns: Record<number, number> = { 320: 2, 375: 2, 1440: 2 };
 
 test("every column header is legible at every width", async (t) => {
   const page = await (await browser()).newPage();
@@ -1269,7 +1273,7 @@ test("every column header is legible at every width", async (t) => {
 const ruledHeads: Record<string, boolean> = {
   "/populated": false,
   "/tree": false,
-  "/commits": true,
+  "/commits": false,
   "/branches": false,
   "/commit": true,
 };
@@ -1396,7 +1400,7 @@ test("a row's targets reach exactly as far as its own links do", async (t) => {
         ["/populated", 1],
         ["/commit", 1],
         ["/commits", 3],
-        ["/branches", 3],
+        ["/branches", 1],
       ] as const) {
         const read = await rowTargets(page, path, width);
 

@@ -251,22 +251,23 @@ test("both lists are tables with a caption and a header row", () => {
   }
 });
 
-test("every row is three links to the log scoped to that ref", () => {
+test("every row is one link, in the name cell, to its own scoped log", () => {
   const markup = refsDocument();
   const links = hrefs(markup);
 
   assert.strictEqual(
     links.length,
-    branches.length * 3,
-    `${branches.length} rows rendered ${links.length} links, not the three per row BRAND.md specifies`,
+    branches.length,
+    `${branches.length} rows rendered ${links.length} links, not one per row`,
   );
 
   for (const ref of branches) {
-    const href = commitsHref("linklater", ref.name).replace("&", "&amp;");
-    assert.strictEqual(
-      links.filter((link) => link === href).length,
-      3,
-      `${ref.name} doesn't carry three links to its own scoped log`,
+    const href = commitsHref("linklater", ref.name);
+    assert.ok(
+      markup.includes(
+        `<th class="name" scope="row"><a class="t-item" lang="en" href="${href.replace("&", "&amp;")}">${plainName(ref.name).value}`,
+      ),
+      `${ref.name}'s name isn't a link to its own scoped log`,
     );
   }
 
@@ -278,10 +279,7 @@ test("every row is three links to the log scoped to that ref", () => {
   );
 });
 
-// three cells, three links, all to the same commit log: a row-wide
-// anchor would forbid two of them, which is why the hit area is each
-// cell's own link and why this row washes whole
-test("three links per row, one per cell, all to the ref's own log", () => {
+test("one links per row, in the name cell, to the ref's own log", () => {
   const markup = refsDocument();
   const [first] = branches;
   assert.ok(first);
@@ -293,18 +291,6 @@ test("three links per row, one per cell, all to the ref's own log", () => {
       `<th class="name" scope="row"><a class="t-item" lang="en" href="${href}">${plainName(first.name).value}`,
     ),
     "the name isn't a link to the ref's own log",
-  );
-  assert.ok(
-    markup.includes(
-      `<td class="msg"><a href="${href}">${first.subject}</a></td>`,
-    ),
-    "the subject isn't a link to the ref's own log",
-  );
-  assert.ok(
-    markup.includes(
-      `<td class="age"><a href="${href}"><time datetime="${first.at.toISOString()}">`,
-    ),
-    "the age isn't a link",
   );
 
   const sheet = readFileSync(join(root, "src/html/styles.ts"), "utf8");
@@ -647,11 +633,9 @@ test("a commit with no message leaves the cell empty, not a nameless link", asyn
 
   const markup = refsDocument({ list });
 
-  // a span, not an empty cell: the 24px floor sits on the child, so a
-  // childless cell holds no height and shortens its row
   assert.ok(
-    markup.includes('<td class="msg"><span></span></td>'),
-    "an empty subject rendered as an anchor, which axe reads as a link with no accessible name",
+    markup.includes('<td class="msg"><span><em>No subject</em></span>'),
+    "an empty subject didn't render the No subject marker",
   );
 
   assert.doesNotMatch(markup, /<a[^>]*><\/a>/);

@@ -136,7 +136,9 @@ function readTable(): Reading {
       }),
   );
 
-  const header = [...document.querySelectorAll(".tbl thead th")];
+  // the first body row, not the header: a .vh header cell is out of the
+  // table's layout and measures 1px whatever the columns do
+  const first = document.querySelector(".tbl tbody tr");
   const read = body === null ? null : getComputedStyle(body);
 
   return {
@@ -153,9 +155,12 @@ function readTable(): Reading {
         ? 0
         : Number.parseFloat(getComputedStyle(paragraph).fontSize),
     rows: document.querySelectorAll(".tbl tbody tr").length,
-    columns: header.map((cell) =>
-      Math.round(cell.getBoundingClientRect().width),
-    ),
+    columns:
+      first === null
+        ? []
+        : [...first.querySelectorAll("th, td")].map((cell) =>
+            Math.round(cell.getBoundingClientRect().width),
+          ),
     cells,
     childless,
     names: cells
@@ -267,11 +272,12 @@ test("no list view reflows into horizontal scroll at 320px", () => {
   }
 });
 
-// table-layout: fixed sizes a column off the viewport, never off its
-// content, so wider text cannot move a column boundary. this is the
-// property that keeps the criterion cheap to hold
 test("the spacing overrides move no column boundary", () => {
   for (const path of Object.keys(documents)) {
+    assert.ok(
+      (plain[path] as Reading).columns.some((width) => width > 0),
+      `${path} measured no column, so the comparison proves nothing`,
+    );
     assert.deepStrictEqual(
       (spaced[path] as Reading).columns,
       (plain[path] as Reading).columns,
@@ -316,10 +322,10 @@ test("no cell in any served table is childless", () => {
   }
 });
 
-// 320px is below the breakpoint, so the two views whose middle column is
-// description text do not render it and owe no target; the three whose
-// middle column is a link render it at every width and owe one
-const dropsSubject = new Set(["/tree", "/index"]);
+// 320px is below the breakpoint, so the views whose middle column is
+// metadata don't render it and owe no target; the log, whose middle column
+// is a link, and the commit page's two-column file list render every column
+const dropsSubject = new Set(["/tree", "/index", "/refs", "/refs-quiet"]);
 
 test("every cell's own box holds 24x24 under the spacing overrides", () => {
   for (const path of Object.keys(documents)) {

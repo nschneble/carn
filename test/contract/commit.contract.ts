@@ -624,10 +624,6 @@ test("the heading, title, and canonical all name the commit", () => {
   const commit = detail();
 
   assert.ok(markup.includes('<h1 class="t-item">Read the list back</h1>'));
-  assert.ok(
-    markup.includes(`<p class="t-mono sha">${commit.sha.slice(0, 7)}</p>`),
-    "the short sha is missing from the header",
-  );
   assert.ok(markup.includes("<title>Read the list back · linklater · Càrn"));
   assert.ok(
     markup.includes(
@@ -646,9 +642,9 @@ test("the heading, title, and canonical all name the commit", () => {
   );
   assert.ok(
     one.includes(
-      `<a class="t-mono" href="/r/linklater/commits/${commit.sha}">`,
+      `<li><a href="/r/linklater/commits/${commit.sha}">${commit.sha.slice(0, 7)}/</a></li>`,
     ),
-    "the per-file page offers no way back to the commit",
+    "the per-file page's Path offers no way back to the commit",
   );
 });
 
@@ -789,10 +785,11 @@ test("a hostile path is escaped on its way into the change view's Path", () => {
   });
 });
 
+// the head is the subject and its message; the Path carries the sha, so
+// the head doesn't repeat it
 test("the head, the Path, and the files and diffs sit in the show grid", () => {
-  const commit = detail();
   const head = `<h1 class="t-item">Read the list back</h1>
-      <p class="t-mono sha">`;
+      <pre class="commit-body t-body">`;
 
   for (const [named, markup, content] of [
     ["commit", commitDocument(), '<table class="tbl files">'],
@@ -802,9 +799,9 @@ test("the head, the Path, and the files and diffs sit in the show grid", () => {
       '<div class="page-body">',
       '<div class="page-head">',
       head,
-      '<dl class="meta">',
       '<div class="page-side">',
       '<div class="page-main">',
+      '<dl class="meta">',
       content,
       '<pre class="src diff"',
     ].map((marker) => markup.indexOf(marker));
@@ -814,16 +811,6 @@ test("the head, the Path, and the files and diffs sit in the show grid", () => {
       `${named}: the grid's pieces are missing or out of order: ${order}`,
     );
     assert.strictEqual([...markup.matchAll(/<h1[ >]/g)].length, 1);
+    assert.doesNotMatch(markup, /class="t-mono sha"/);
   }
-
-  assert.ok(
-    commitDocument().includes(
-      `<p class="t-mono sha">${commit.sha.slice(0, 7)}</p>`,
-    ),
-  );
-  assert.ok(
-    changeDocument("src/reader.ts").includes(
-      `<p class="t-mono sha"><a class="t-mono" href="/r/linklater/commits/${commit.sha}">`,
-    ),
-  );
 });

@@ -348,35 +348,48 @@ test("a repo page render stays inside the spawn budget", async () => {
   });
 });
 
-// the fixture world's default branch is always main, and a refusal is a
-// spawn that never happens, so no story could picture either half
-test("a default branch resolves by refname, and one validRev refuses never spawns", async () => {
+// a tag spelled like the branch's own refname must not stand in for it
+test("a default branch resolves by its exact refname, never a lookalike tag", async () => {
   const repo = build({ "a.ts": "export {};\n" });
-  execFileSync("git", ["-C", repo.path, "branch", "feat+x"]);
-
-  // git takes the name, so a null below is the check refusing it, not git
-  assert.match(
-    execFileSync("git", ["-C", repo.path, "branch", "--list", "feat+x"], {
-      encoding: "utf8",
-    }),
-    /feat\+x/,
-  );
 
   await counting(async (calls) => {
-    const valid = await resolveTip({ repoPath: repo.path, branch: "main" });
-    assert.ok(valid, "main resolved to nothing");
-    assert.match(valid.oid, /^[0-9a-f]{40}$/);
+    const tip = await resolveTip({ repoPath: repo.path, branch: "main" });
+    assert.ok(tip, "main resolved to nothing");
+    assert.match(tip.oid, /^[0-9a-f]{40}$/);
     assert.strictEqual(calls().length, 1, "main cost more than one call");
     assert.ok(
-      calls()[0]?.startsWith("rev-list ") &&
+      calls()[0]?.startsWith("for-each-ref ") &&
         calls()[0]?.includes("refs/heads/main"),
       `main didn't resolve by its full refname: ${calls()[0]}`,
     );
-
-    const refused = await resolveTip({ repoPath: repo.path, branch: "feat+x" });
-    assert.strictEqual(refused, null, "a name validRev refuses still resolved");
-    assert.strictEqual(calls().length, 1, "a refused name reached git anyway");
   });
+
+  // an unborn default branch plus a tag named after its refname
+  execFileSync("git", ["-C", repo.path, "tag", "refs/heads/trunk"]);
+  assert.strictEqual(
+    await resolveTip({ repoPath: repo.path, branch: "trunk" }),
+    null,
+    "a tag named refs/heads/trunk stood in for an unborn trunk",
+  );
+});
+
+test("an empty ?ref= and the default branch by name are the repo page itself", async () => {
+  const repo = build({ "a.ts": "export {};\n" });
+  const plain = await loadRepoView({ repo });
+
+  for (const ref of ["", "main"]) {
+    const asked = await loadRepoView({ repo, ref });
+    assert.strictEqual(
+      asked.branch,
+      "main",
+      `?ref=${ref} isn't the default branch`,
+    );
+    assert.strictEqual(
+      asked.tip,
+      plain.tip,
+      `?ref=${ref} landed on a different tip`,
+    );
+  }
 });
 
 // the rewrite is a string transform, so nothing is spawned until a browser
@@ -423,6 +436,8 @@ const invalid = await app.inject({ method: "GET", url: "/r/-nope" });
 const valid = await app.inject({ method: "GET", url: "/r/linklater" });
 const rootTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/" });
 const bareTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main" });
+const allTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/?all=1" });
+const allBare = await app.inject({ method: "GET", url: "/r/linklater/tree/main?all=1" });
 const taggedTree = await app.inject({ method: "GET", url: "/r/linklater/tree/v1.2.0/" });
 const nestedTree = await app.inject({ method: "GET", url: "/r/linklater/tree/main/src" });
 const asset = await app.inject({ method: "GET", url: "/r/linklater/asset/main/docs/arch.png" });
@@ -435,6 +450,8 @@ console.log("${sentinel}" + JSON.stringify({
   valid: { status: valid.statusCode, body: valid.body },
   rootTree: seeOther(rootTree),
   bareTree: seeOther(bareTree),
+  allTree: seeOther(allTree),
+  allBare: seeOther(allBare),
   taggedTree: seeOther(taggedTree),
   nestedTree: { status: nestedTree.statusCode },
   asset: { status: asset.statusCode },
@@ -455,8 +472,18 @@ test("an invalid repo name is refused before any database query", () => {
 
   const line = output.split("\n").find((row) => row.startsWith(sentinel));
   assert.ok(line, `the probe printed no result:\n${output}`);
-  const { invalid, valid, rootTree, bareTree, taggedTree, nestedTree, asset } =
-    JSON.parse(line.slice(sentinel.length));
+
+  const {
+    invalid,
+    valid,
+    rootTree,
+    bareTree,
+    allTree,
+    allBare,
+    taggedTree,
+    nestedTree,
+    asset,
+  } = JSON.parse(line.slice(sentinel.length));
 
   // 503 is the asset route reaching the dead database; 404 here would mean
   // it never routed at all and the image tests above prove nothing served
@@ -478,6 +505,12 @@ test("an invalid repo name is refused before any database query", () => {
   ] as const) {
     assert.strictEqual(answer.status, 301);
     assert.strictEqual(answer.location, `/r/linklater?ref=${ref}`);
+  }
+
+  // the full list survives the hop, on both spellings
+  for (const answer of [allTree, allBare]) {
+    assert.strictEqual(answer.status, 301);
+    assert.strictEqual(answer.location, "/r/linklater?ref=main&all=1");
   }
 
   assert.strictEqual(
@@ -540,52 +573,23 @@ const unscopedFailures: Failure[] = [
   noSuchRoute,
 ];
 
-test("an error inside a repo carries a Path of just the repo, as a link", () => {
-  for (const failure of scopedFailures) {
-    const markup = errorPage({ failure });
-    const where = failure.heading;
-    const navs = [...markup.matchAll(/<nav class="list-nav"[\s\S]*?<\/nav>/g)];
+// a 404 names no place, so no error page carries a Path or the page grid;
+// the message's own link is the way out, back to the repo or the index
+test("an error page is one statement and one link back, never a Path", () => {
+  for (const [failures, back] of [
+    [scopedFailures, '<a class="t-mono" href="/r/linklater">Browse repo</a>'],
+    [unscopedFailures, '<a class="t-mono" href="/">All repos</a>'],
+  ] as const) {
+    for (const failure of failures) {
+      const markup = errorPage({ failure });
+      const where = failure.heading;
 
-    assert.strictEqual(navs.length, 1, `${where}: wanted one Path nav`);
-    assert.match(
-      markup,
-      /<div class="page-side">\s*<nav class="list-nav" aria-labelledby="path-label">\s*<p class="t-label" id="path-label">Path<\/p>/,
-      where,
-    );
-    assert.deepStrictEqual(
-      [...(navs[0]?.[0] ?? "").matchAll(/<li[^>]*>[\s\S]*?<\/li>/g)].map(
-        (item) => item[0],
-      ),
-      [
-        '<li><a href="/r/linklater"><span class="caps">linklater</span>/</a></li>',
-      ],
-      where,
-    );
-    assert.doesNotMatch(markup, /aria-current/, where);
-    assert.ok(markup.includes('<h1 class="t-l">'), where);
-
-    const order = [
-      markup.indexOf('<h1 class="t-l">'),
-      markup.indexOf("Browse repo"),
-      markup.indexOf('<nav class="list-nav"'),
-    ];
-    assert.deepStrictEqual(
-      order,
-      order.toSorted((a, b) => a - b),
-      `${where}: wanted the h1, then the message, then the Path`,
-    );
-  }
-});
-
-test("an error outside any repo has no sidebar", () => {
-  for (const failure of unscopedFailures) {
-    const markup = errorPage({ failure });
-    const where = failure.heading;
-
-    assert.ok(!markup.includes("page-side"), `${where}: has a sidebar`);
-    assert.ok(!markup.includes("page-body"), `${where}: sits in the grid`);
-    assert.ok(!markup.includes('class="list-nav"'), `${where}: has a Path`);
-    assert.ok(markup.includes('<h1 class="t-l">'), where);
+      assert.ok(markup.includes('<h1 class="t-l">'), where);
+      assert.ok(markup.includes(back), `${where}: lost its way back`);
+      assert.ok(!markup.includes('class="list-nav"'), `${where}: has a Path`);
+      assert.ok(!markup.includes("page-side"), `${where}: has a sidebar`);
+      assert.ok(!markup.includes("page-body"), `${where}: sits in the grid`);
+    }
   }
 });
 
