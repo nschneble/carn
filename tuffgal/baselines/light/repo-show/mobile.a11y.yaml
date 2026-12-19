@@ -12,8 +12,8 @@
     - text: ago
   - paragraph: Save a URL, read it later.
   - heading "Items" [level=2]
-  - table "6 Items · Listed A→Z":
-    - caption: 6 Items · Listed A→Z
+  - table "6 Items":
+    - caption: 6 Items
     - rowgroup:
       - row "Name Commit message and age":
         - columnheader "Name"
@@ -43,7 +43,7 @@
         - rowheader "package.json":
           - link "package.json":
             - /url: /r/linklater/blob/main/package.json
-  - navigation "Repo views":
+  - navigation "Go":
     - paragraph: Go
     - list:
       - listitem:

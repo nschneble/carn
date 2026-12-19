@@ -1,21 +1,18 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
-      - listitem:
-        - link "Commits":
-          - /url: /r/gantry/commits
-      - listitem: d3a2b13
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "Generate tables" [level=1]
-  - paragraph: d3a2b13
+  - navigation "Path":
+    - paragraph: Path
+    - list:
+      - listitem:
+        - link "gantry/":
+          - /url: /r/gantry
+      - listitem: d3a2b13
   - term: Author
   - definition:
     - text: Nick Schneble authored

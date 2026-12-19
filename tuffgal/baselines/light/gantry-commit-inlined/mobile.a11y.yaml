@@ -1,21 +1,18 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
-      - listitem:
-        - link "Commits":
-          - /url: /r/gantry/commits
-      - listitem: 968c871
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "Bump version" [level=1]
-  - paragraph: 968c871
+  - navigation "Path":
+    - paragraph: Path
+    - list:
+      - listitem:
+        - link "gantry/":
+          - /url: /r/gantry
+      - listitem: 968c871
   - term: Author
   - definition:
     - text: Nick Schneble authored

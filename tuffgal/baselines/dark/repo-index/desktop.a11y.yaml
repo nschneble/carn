@@ -6,19 +6,19 @@
       - /url: /
 - main:
   - heading "Repos" [level=1]
-  - table "5 Repos · Listed A→Z":
-    - caption: 5 Repos · Listed A→Z
+  - table "5 Repos":
+    - caption: 5 Repos
     - rowgroup:
       - row "Name Description and age":
         - columnheader "Name"
         - columnheader "Description and age"
     - rowgroup:
-      - row "gantry A rig that holds the other rigs. Created 3w ago":
+      - row "gantry A rig that holds the other rigs Created 3w ago":
         - rowheader "gantry":
           - link "gantry":
             - /url: /r/gantry
-        - cell "A rig that holds the other rigs. Created 3w ago":
-          - text: A rig that holds the other rigs. Created
+        - cell "A rig that holds the other rigs Created 3w ago":
+          - text: A rig that holds the other rigs Created
           - time: 3w
           - text: ago
       - row "linklater Save a URL, read it later. Created 2w ago":

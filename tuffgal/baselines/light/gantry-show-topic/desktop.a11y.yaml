@@ -1,0 +1,90 @@
+- banner:
+  - link "Skip to content":
+    - /url: "#main"
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "gantry" [level=1]
+  - paragraph:
+    - text: gantry · topic · AGPL-3.0 Updated
+    - time: 3w
+    - text: ago
+  - paragraph: A rig that holds the other rigs
+  - heading "Items" [level=2]
+  - table "6 Items":
+    - caption: 6 Items
+    - rowgroup:
+      - row "Name Commit message and age":
+        - columnheader "Name"
+        - columnheader "Commit message and age"
+    - rowgroup:
+      - row "assets/ Bring in assets 3w ago":
+        - rowheader "assets/":
+          - link "assets/":
+            - /url: /r/gantry/tree/topic/assets
+        - cell "Bring in assets 3w ago":
+          - text: Bring in assets
+          - time: 3w
+          - text: ago
+      - row "src/ Stand the gantry up 3w ago":
+        - rowheader "src/":
+          - link "src/":
+            - /url: /r/gantry/tree/topic/src
+        - cell "Stand the gantry up 3w ago":
+          - text: Stand the gantry up
+          - time: 3w
+          - text: ago
+      - row "vendor/ Pin vendored library 3w ago":
+        - rowheader "vendor/":
+          - link "vendor/":
+            - /url: /r/gantry/tree/topic/vendor
+        - cell "Pin vendored library 3w ago":
+          - text: Pin vendored library
+          - time: 3w
+          - text: ago
+      - row "LICENSE Stand the gantry up 3w ago":
+        - rowheader "LICENSE":
+          - link "LICENSE":
+            - /url: /r/gantry/blob/topic/LICENSE
+        - cell "Stand the gantry up 3w ago":
+          - text: Stand the gantry up
+          - time: 3w
+          - text: ago
+      - row "README.md Stand the gantry up 3w ago":
+        - rowheader "README.md":
+          - link "README.md":
+            - /url: /r/gantry/blob/topic/README.md
+        - cell "Stand the gantry up 3w ago":
+          - text: Stand the gantry up
+          - time: 3w
+          - text: ago
+      - row "package.json Stand the gantry up 3w ago":
+        - rowheader "package.json":
+          - link "package.json":
+            - /url: /r/gantry/blob/topic/package.json
+        - cell "Stand the gantry up 3w ago":
+          - text: Stand the gantry up
+          - time: 3w
+          - text: ago
+  - navigation "Go":
+    - paragraph: Go
+    - list:
+      - listitem:
+        - link "Commits":
+          - /url: /r/gantry/commits?ref=topic
+      - listitem:
+        - link "Branches":
+          - /url: /r/gantry/branches
+      - listitem:
+        - link "Tags":
+          - /url: /r/gantry/tags
+  - heading "README" [level=2]
+  - heading "Gantry" [level=1]
+  - paragraph: A rig that holds the other rigs.
+- contentinfo:
+  - paragraph:
+    - text: Càrn ·
+    - link "Source":
+      - /url: https://github.com/nschneble/carn
+    - text: · AGPL-3.0-or-later

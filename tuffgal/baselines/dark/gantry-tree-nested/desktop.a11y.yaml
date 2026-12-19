@@ -1,25 +1,29 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "gantry/main/apps/web/src" [level=1]
+  - navigation "Path":
+    - paragraph: Path
     - list:
       - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
+        - link "gantry/":
           - /url: /r/gantry
       - listitem:
-        - link "apps":
+        - link "main/":
+          - /url: /r/gantry
+      - listitem:
+        - link "apps/":
           - /url: /r/gantry/tree/main/apps
       - listitem:
-        - link "web":
+        - link "web/":
           - /url: /r/gantry/tree/main/apps/web
-      - listitem: src
-- main:
-  - heading "apps/web/src" [level=1]
-  - table "16/19 Items · Listed A→Z":
-    - caption: 16/19 Items · Listed A→Z
+      - listitem: src/
+  - table "16/19 Items":
+    - caption: 16/19 Items
     - rowgroup:
       - row "Name Commit message and age":
         - columnheader "Name"

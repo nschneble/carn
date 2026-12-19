@@ -10,10 +10,10 @@
     - text: gantry · main · AGPL-3.0 Updated
     - time: 25m
     - text: ago
-  - paragraph: A rig that holds the other rigs.
+  - paragraph: A rig that holds the other rigs
   - heading "Items" [level=2]
-  - table "7 Items · Listed A→Z":
-    - caption: 7 Items · Listed A→Z
+  - table "7 Items":
+    - caption: 7 Items
     - rowgroup:
       - row "Name Commit message and age":
         - columnheader "Name"
@@ -75,7 +75,7 @@
           - text: Stand the gantry up
           - time: 3w
           - text: ago
-  - navigation "Repo views":
+  - navigation "Go":
     - paragraph: Go
     - list:
       - listitem:

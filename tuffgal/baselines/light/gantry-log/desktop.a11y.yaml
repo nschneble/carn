@@ -1,17 +1,21 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
-      - listitem: Commits
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "Commits on main" [level=1]
+  - navigation "Path":
+    - paragraph: Path
+    - list:
+      - listitem:
+        - link "gantry/":
+          - /url: /r/gantry
+      - listitem:
+        - link "main/":
+          - /url: /r/gantry
+      - listitem: Commits
   - table "Commits":
     - caption: Commits
     - rowgroup:

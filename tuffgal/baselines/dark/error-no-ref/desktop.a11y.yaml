@@ -1,14 +1,9 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
-    - list:
-      - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
-          - /url: /r/gantry
+  - paragraph:
+    - link "Càrn":
+      - /url: /
 - main:
   - heading "No ref here" [level=1]
   - paragraph: There's no branch, tag, or commit named nope in this repo. Check the ref, or browse the repo.

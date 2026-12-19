@@ -1,27 +1,32 @@
 - banner:
   - link "Skip to content":
     - /url: "#main"
-  - navigation "Breadcrumb":
+  - paragraph:
+    - link "Càrn":
+      - /url: /
+- main:
+  - heading "deep.ts" [level=1]
+  - paragraph: 24 B · 1 line TypeScript
+  - navigation "Path":
+    - paragraph: Path
     - list:
       - listitem:
-        - link "Càrn":
-          - /url: /
-      - listitem:
-        - link "gantry":
+        - link "gantry/":
           - /url: /r/gantry
       - listitem:
-        - link "src":
+        - link "main/":
+          - /url: /r/gantry
+      - listitem:
+        - link "apps/":
+          - /url: /r/gantry/tree/main/apps
+      - listitem:
+        - link "web/":
+          - /url: /r/gantry/tree/main/apps/web
+      - listitem:
+        - link "src/":
           - /url: /r/gantry/tree/main/apps/web/src
       - listitem: deep.ts
-- main:
-  - heading "apps/web/src/deep.ts" [level=1]
-  - term: Size
-  - definition: 24 B
-  - term: Lines
-  - definition: "1"
-  - term: Language
-  - definition: TypeScript
-  - region "apps/web/src/deep.ts":
+  - region "deep.ts":
     - code: export const depth = 3;
 - contentinfo:
   - paragraph:

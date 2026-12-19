@@ -23,7 +23,7 @@
         - rowheader "thicket.sh":
           - link "thicket.sh":
             - /url: /r/thicket/blob/main/thicket.sh
-  - navigation "Repo views":
+  - navigation "Go":
     - paragraph: Go
     - list:
       - listitem:
