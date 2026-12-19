@@ -7,7 +7,7 @@ import {
   refNouns,
 } from "../repos/refs.js";
 import { sshRemote } from "../repos/remote.js";
-import { stamp } from "./age.js";
+import { ago } from "./age.js";
 import { pathNav, repoTrail } from "./breadcrumb.js";
 import { emptyState } from "./empty-state.js";
 import { plainName } from "./filename.js";
@@ -47,7 +47,7 @@ function row(view: RefListPage, ref: Ref): Raw {
 
   return html`<tr class="row">
             <th class="name" scope="row"><a class="t-item" lang="en" href="${href}">${plainName(ref.name)}${marker(view, ref)}</a></th>
-            <td class="msg"><span>${ref.subject || html`<em>No subject</em>`}</span><span>${stamp("", ref.at, view.now)}</span></td>
+            <td class="msg"><span>${ref.subject || html`<em>No subject</em>`}</span><span>${ago(ref.at, view.now)}</span></td>
           </tr>`;
 }
 

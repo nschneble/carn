@@ -214,15 +214,9 @@ function title(commit: CommitDetail): string {
   return commit.subject === "" ? short(commit.sha) : commit.subject;
 }
 
-function head(view: CommitPage, linked: boolean): Raw {
-  const { commit } = view;
-  const sha = linked
-    ? html`<a class="t-mono" href="${commitHref(view.repo, commit.sha)}">${short(commit.sha)}</a>`
-    : html`${short(commit.sha)}`;
-
-  return html`<h1 class="t-item">${title(commit)}</h1>
-      <p class="t-mono sha">${sha}</p>
-      ${message(commit)}${meta(view)}`;
+function head(view: CommitPage): Raw {
+  return html`<h1 class="t-item">${title(view.commit)}</h1>
+      ${message(view.commit)}`;
 }
 
 function side(view: CommitPage, file: string | null): Raw {
@@ -254,11 +248,11 @@ function shell(view: CommitPage, body: Raw, file: string | null): string {
         : changeHref(repo, commit.sha, file),
     main: html`<div class="page-body">
         <div class="page-head">
-          ${head(view, file !== null)}
+          ${head(view)}
         </div>
         ${side(view, file)}
         <div class="page-main">
-          ${body}
+          ${meta(view)}${body}
         </div>
       </div>`,
   });

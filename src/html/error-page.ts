@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { pathNav, repoTrail } from "./breadcrumb.js";
 import { html, type Raw } from "./index.js";
 import { page } from "./page.js";
 
@@ -120,19 +119,6 @@ function message(failure: Failure): Raw {
       </div>`;
 }
 
-function withSide(repo: string | null, body: Raw): Raw {
-  if (repo === null) return body;
-
-  return html`<div class="page-body">
-        <div class="page-main">
-          ${body}
-        </div>
-        <div class="page-side">
-          ${pathNav(repoTrail(repo))}
-        </div>
-      </div>`;
-}
-
 export function errorPage(view: { failure: Failure }): string {
   const { failure } = view;
 
@@ -141,6 +127,6 @@ export function errorPage(view: { failure: Failure }): string {
     description: failure.said,
     path: failure.path,
     main: html`<h1 class="t-l">${failure.heading}</h1>
-      ${withSide(failure.repo, message(failure))}`,
+      ${message(failure)}`,
   });
 }

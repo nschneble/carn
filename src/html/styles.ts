@@ -939,17 +939,20 @@ main > h1 {
   padding: var(--s1) var(--s2) 0;
 }
 
+/* a 24px line lifts a 12px link to the 24px target size */
 .list-nav li {
   font-family: var(--f-mono);
   font-size: 12px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink);
-  margin-top: var(--s1);
+  margin-top: 0;
+  line-height: 24px;
   width: 100%;
   overflow-wrap: anywhere;
 }
 
+/* will eventually be used by subsequent sidebar sections */
 .page-side > * + * {
   margin-top: var(--s5);
 }
@@ -973,7 +976,6 @@ main > h1 {
   margin-top: 0;
 }
 
-/* the padding is what lifts a 12px link past the 24px target size */
 .list-nav a {
   display: inline-block;
   color: var(--accent-text);
@@ -984,10 +986,6 @@ main > h1 {
   .repo-body,
   .page-body {
     grid-template-columns: minmax(0, 1fr) 168px;
-  }
-
-  .repo-body:not(:has(> .repo-readme)) > .list-nav {
-    grid-row: 1;
   }
 
   .repo-files {
@@ -1056,11 +1054,6 @@ main > h1 {
 }
 
 /* one commit */
-
-.sha {
-  color: var(--ink-faint);
-  margin: var(--s2) 0 0;
-}
 
 .commit-body {
   font-family: inherit;

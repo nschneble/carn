@@ -20,13 +20,20 @@ export type RepoView = {
   license: License | null;
 };
 
-// a valid ref always has a tip, so a null tip implies an invalid ref
+// a valid ref always has a tip, so an empty tip implies an invalid ref
 export async function loadRepoView(options: {
   repo: ResolvedRepo;
   ref?: string;
   signal?: AbortSignal;
 }): Promise<RepoView> {
-  const { repo, ref, signal } = options;
+  const { repo, signal } = options;
+
+  // an empty ?ref= or the default branch named outright is the repo page
+  const ref =
+    options.ref === "" || options.ref === repo.defaultBranch
+      ? undefined
+      : options.ref;
+
   const home = () =>
     resolveTip({ repoPath: repo.path, branch: repo.defaultBranch, signal });
 

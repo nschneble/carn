@@ -21,6 +21,7 @@ import {
   noSuchTree,
   unavailable,
 } from "../html/error-page.js";
+import { repoHref } from "../html/hrefs.js";
 import { refListPage } from "../html/ref-list.js";
 import { repoShowPage } from "../html/repo-show.js";
 import { treePage } from "../html/tree-page.js";
@@ -42,10 +43,6 @@ import { listTree, resolveTip } from "../repos/tree.js";
 import { revalidate, sendPage, sendStatus } from "./cache.js";
 
 type RepoRoute = { Params: { repo: string } };
-type PageRoute = RepoRoute & {
-  Querystring: { all?: string; ref?: string | string[] };
-};
-type TreeRefRoute = RepoRoute & { Params: { rev: string } };
 type AssetRoute = RepoRoute & { Params: { asset: string } };
 type BlobRoute = RepoRoute & { Params: { rev: string; "*": string } };
 type CommitRoute = RepoRoute & { Params: { sha: string } };
@@ -54,6 +51,18 @@ type ChangeRoute = RepoRoute & { Params: { sha: string; "*": string } };
 type TreeRoute = RepoRoute & {
   Params: { rev: string; "*": string };
   Querystring: { all?: string };
+};
+
+type TreeRefRoute = RepoRoute & {
+  Params: { rev: string };
+  Querystring: { all?: string };
+};
+
+type PageRoute = RepoRoute & {
+  Querystring: {
+    all?: string;
+    ref?: string | string[];
+  };
 };
 
 type LogRoute = RepoRoute & {
@@ -122,16 +131,27 @@ async function showRepo(
     if (Array.isArray(asked))
       return fail(request, reply, 404, noSuchRef(found.name, String(asked)));
 
-    // the default branch is the same as not having a ref
-    const ref = asked === found.defaultBranch ? undefined : asked;
+    // an empty ?ref= or the default branch by name has one canonical url
+    if (asked === "" || asked === found.defaultBranch)
+      return reply.redirect(
+        repoHref(
+          found.name,
+          found.defaultBranch,
+          found.defaultBranch,
+          request.query.all === "1",
+        ),
+        301,
+      );
+
     const repo = await loadRepoView({
       repo: found,
-      ref,
+      ref: asked,
       signal: abortWith(reply),
     });
 
-    if (ref !== undefined && repo.tip === null)
-      return fail(request, reply, 404, noSuchRef(found.name, ref));
+    // a ref that names nothing; the default branch never lands here
+    if (repo.branch !== repo.defaultBranch && repo.tip === null)
+      return fail(request, reply, 404, noSuchRef(found.name, repo.branch));
 
     return sendPage(
       request,
@@ -228,14 +248,15 @@ async function showBlob(
   }
 }
 
-// /r/:repo is the root tree, and the rev carries over as ?ref= off the url
+// no lookup, so the ref is carried as asked and ?all=1 comes along with it
 function toRepoRoot(
   request: FastifyRequest<TreeRefRoute>,
   reply: FastifyReply,
 ): FastifyReply {
   const { repo, rev } = request.params;
-  const ref = encodeURIComponent(rev);
-  return reply.redirect(`/r/${encodeURIComponent(repo)}?ref=${ref}`, 301);
+  const query = new URLSearchParams({ ref: rev });
+  if (request.query.all === "1") query.set("all", "1");
+  return reply.redirect(`/r/${encodeURIComponent(repo)}?${query}`, 301);
 }
 
 // a path that isn't a tree is still a 404

@@ -83,7 +83,6 @@ function key(oid: string, language: Language | null, bytes: number): string {
   return `${oid}\0${language?.id ?? ""}\0${bytes}`;
 }
 
-// the length joins the key: a blob renders at two as the budget moves
 const tag = /<span[^>]*>|<\/span>/g;
 
 // highlight.js lets a span run across newlines, so each line closes what is
@@ -110,6 +109,7 @@ export function numberLines(marked: string): string {
   return `${lines.join("\n")}${trailing ? "\n" : ""}`;
 }
 
+// the length joins the key: a blob renders at two as the budget moves
 export function highlight(options: {
   oid: string;
   source: string;
