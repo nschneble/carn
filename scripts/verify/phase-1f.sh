@@ -727,11 +727,16 @@ fi
 
 # 9
 # a ref nothing could resolve redirects identically, which is what proves
-# the answer comes off the url rather than a lookup of the default branch
-readonly TITLE_9="a bare tree ref is a 301 to the repo page, for every ref"
+# the answer comes off the url rather than a lookup of the default branch.
+# the repo page's own ?ref= then 301s once more when it names the default
+# branch or nothing, so the redirect chain ends on one canonical url
+readonly TITLE_9="a bare tree ref is a 301 to the repo page, and a default ?ref= to its canonical url"
 if require_seed 9 "$TITLE_9"; then
   main_status=$(fetch_page "/r/$OTHER_NAME/tree/main/" "$work/9.main")
   tag_status=$(fetch_page "/r/$OTHER_NAME/tree/v9.9.9/" "$work/9.tag")
+  named_status=$(fetch_page "/r/$OTHER_NAME?ref=main" "$work/9.named")
+  empty_status=$(fetch_page "/r/$OTHER_NAME?ref=" "$work/9.empty")
+  all_status=$(fetch_page "/r/$OTHER_NAME?ref=main&all=1" "$work/9.all")
   wrong=""
   [ "$main_status" = "301" ] || wrong="$wrong tree/main/ answered $main_status, wanted 301;"
   [ "$tag_status" = "301" ] || wrong="$wrong tree/v9.9.9/ answered $tag_status, wanted 301;"
@@ -743,10 +748,18 @@ if require_seed 9 "$TITLE_9"; then
       || wrong="$wrong $(basename "$page") points at '${to:-nothing}', wanted $want;"
   done
   [ -s "$work/9.main.body" ] && wrong="$wrong the redirect carried a body;"
+  for case in "named|$named_status|/r/$OTHER_NAME" \
+    "empty|$empty_status|/r/$OTHER_NAME" \
+    "all|$all_status|/r/$OTHER_NAME?all=1"; do
+    IFS='|' read -r name status want <<< "$case"
+    [ "$status" = "301" ] || wrong="$wrong ?ref= ($name) answered ${status:-nothing}, wanted 301;"
+    to=$(location_of "$work/9.$name")
+    [ "$to" = "$want" ] || wrong="$wrong ?ref= ($name) points at '${to:-nothing}', wanted $want;"
+  done
   if [ -n "$wrong" ]; then
     record FAIL 9 "$TITLE_9" "$wrong"
   else
-    record PASS 9 "$TITLE_9" "main and an unresolvable tag both 301 to /r/$OTHER_NAME, ref carried"
+    record PASS 9 "$TITLE_9" "main and an unresolvable tag 301 with the ref carried; ?ref=main and ?ref= 301 to /r/$OTHER_NAME, ?all=1 kept"
   fi
 fi
 
