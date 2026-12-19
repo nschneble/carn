@@ -27,6 +27,7 @@
     "visual": "sh scripts/visual.sh",
     "visual:approve": "sh scripts/approve.sh",
     "visual:refresh": "sh scripts/visual-docker.sh",
+    "visual:report": "python3 -m http.server -d tuffgal 8080",
     "visual:seed": "sh scripts/visual.sh --seed-only"
   },
   "allowScripts": {
