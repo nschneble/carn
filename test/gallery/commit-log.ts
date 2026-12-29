@@ -44,27 +44,21 @@ export function log(options: Partial<CommitLog> = {}): CommitLog {
   return {
     ref: "main",
     commits: commits(16),
-    next: sha(17),
     path: null,
+    tip: sha(1),
+    skip: 0,
+    more: true,
     ...options,
   };
 }
 
 export function logDocument(
-  options: {
-    repo?: string;
-    defaultBranch?: string;
-    log?: CommitLog;
-    from?: string | null;
-    back?: string[];
-  } = {},
+  options: { repo?: string; defaultBranch?: string; log?: CommitLog } = {},
 ): string {
   return commitLogPage({
     repo: options.repo ?? "linklater",
     defaultBranch: options.defaultBranch ?? "main",
     log: options.log ?? log(),
     now: logNow,
-    from: options.from ?? null,
-    back: options.back ?? [],
   });
 }

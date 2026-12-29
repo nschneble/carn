@@ -259,7 +259,7 @@ const states = {
   }),
 
   "commits-tail": logDocument({
-    log: log({ commits: commits(9), next: null }),
+    log: log({ commits: commits(9), more: false }),
   }),
 
   // sheetWire squeezes the budget until the page truncates; this line
@@ -269,7 +269,7 @@ const states = {
     sheetWire: 25_816,
   }),
 
-  "commits-none": logDocument({ log: log({ commits: [], next: null }) }),
+  "commits-none": logDocument({ log: log({ commits: [], more: false }) }),
   commits: logDocument(),
   commit: commitDocument(),
   "commit-binary": commitDocument({ commit: detail({ files: [binaryFile] }) }),

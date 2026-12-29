@@ -95,6 +95,15 @@ export const badRepoName: Failure = {
   repo: null,
 };
 
+export const noSuchPage = (repo: string): Failure => ({
+  title: "No page here · Càrn",
+  heading: "No page here",
+  said: "The log doesn't go back that far.",
+  next: "Start over from the newest commit.",
+  path: "/404",
+  repo,
+});
+
 // no route matched, so there is no repo, ref, or path here to name
 export const noSuchRoute: Failure = {
   title: "Nothing here · Càrn",

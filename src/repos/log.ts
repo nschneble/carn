@@ -5,6 +5,7 @@
 import { captureGit } from "../git/capture.js";
 import { oidPattern } from "../git/oid.js";
 import { validPath, validRev } from "./blob-view.js";
+import { resolveRev } from "./tree.js";
 
 export type Commit = {
   sha: string;
@@ -16,8 +17,10 @@ export type Commit = {
 export type CommitLog = {
   ref: string;
   commits: Commit[];
-  next: string | null;
   path: string | null;
+  tip: string | null;
+  skip: number;
+  more: boolean;
 };
 
 export const logRowCap = 16;
@@ -56,23 +59,28 @@ export async function loadCommitLog(options: {
   ref: string;
   from?: string | null;
   path?: string | null;
+  skip?: number;
   cap?: number;
   signal?: AbortSignal;
 }): Promise<CommitLog | null> {
-  const { repoPath, ref, from = null, path = null, signal } = options;
+  const { repoPath, ref, from = null, path = null, skip = 0, signal } = options;
   const cap = options.cap ?? logRowCap;
 
   if (!validRev(ref)) return null;
   if (from !== null && !oidPattern.test(from)) return null;
   if (path !== null && !validPath(path)) return null;
 
+  const tip = from ?? (await resolveRev({ repoPath, rev: ref, signal }))?.oid;
+  if (tip === undefined) return null;
+
   const { code, stdout } = await captureGit({
     args: [
       "log",
       `--max-count=${cap + 1}`,
+      `--skip=${skip}`,
       "--format=%H%x00%at%x00%an%x00%s",
       "--end-of-options",
-      from ?? ref,
+      tip,
       "--",
       ...(path === null ? [] : [`:(literal)${path}`]),
     ],
@@ -86,7 +94,6 @@ export async function loadCommitLog(options: {
 
   const walked = parse(stdout.toString("utf8"), cap + 1);
   const commits = walked.slice(0, cap);
-  const boundary = walked[cap];
 
-  return { ref, commits, next: boundary?.sha ?? null, path };
+  return { ref, path, tip, skip, more: walked.length > cap, commits };
 }

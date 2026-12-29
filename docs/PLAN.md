@@ -548,7 +548,7 @@ form.
 | `/r/:repo/tree/:rev/*`  | Tree       | The tree below the root. `/r/:repo` is the root itself.  |
 | `/r/:repo/tree/:rev/`   | Tree       | Redirects 301 to `/r/:repo?ref=:rev`.                    |
 | `/r/:repo/tree/:rev`    | Tree       | The same 301. The wildcard route never matches it.       |
-| `/r/:repo/commits`      | Log        | `?ref=` to scope. Paginated by SHA cursor, not `--skip`. |
+| `/r/:repo/commits`      | Log        | `?ref=` to scope. Every page skips from one pinned tip.  |
 | `/r/:repo/commits/:sha` | Commit     | Diff + cross-refs resolved. Immutable, cache forever.    |
 | `/r/:repo/branches`     | Branches   | Each row links to the log scoped to that ref.            |
 | `/r/:repo/tags`         | Tags       | Same. A tag gets a page of its own in Phase 5.           |

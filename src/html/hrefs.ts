@@ -40,12 +40,13 @@ export function commitsPath(repo: string): string {
 export function commitsHref(
   repo: string,
   ref: string,
-  from?: string | null,
-  back?: string[],
+  options: { path?: string | null; from?: string | null; skip?: number } = {},
 ): string {
+  const { path = null, from = null, skip = 0 } = options;
+
   let query = `${commitsPath(repo)}?ref=${encodeURIComponent(ref)}`;
-  if (from) query += `&from=${from}`;
-  if (back !== undefined && back.length > 0) query += `&back=${back.join(",")}`;
+  if (path !== null) query += `&path=${encodeURIComponent(path)}`;
+  if (from !== null && skip > 0) query += `&from=${from}&skip=${skip}`;
   return query;
 }
 

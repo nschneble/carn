@@ -6,7 +6,7 @@ import { now } from "../clock.js";
 import { config } from "../config.js";
 import { readBlob } from "../git/blob.js";
 import { blobPage } from "../html/blob-page.js";
-import { commitLogPage, parseBackStack } from "../html/commit-log.js";
+import { commitLogPage } from "../html/commit-log.js";
 import { commitFilePage, commitPage } from "../html/commit-page.js";
 import {
   badRepoName,
@@ -16,6 +16,7 @@ import {
   noSuchChange,
   noSuchCommit,
   noSuchFile,
+  noSuchPage,
   noSuchRef,
   noSuchRepo,
   noSuchTree,
@@ -69,11 +70,12 @@ type LogRoute = RepoRoute & {
   Querystring: {
     ref?: string | string[];
     from?: string | string[];
-    back?: string | string[];
+    skip?: string | string[];
   };
 };
 
 const forever = "public, max-age=31536000, immutable";
+const skipPattern = /^\d{1,6}$/;
 const noImage = "No such header image.\n";
 const imageFailed = "The header image failed to load. Try again shortly.\n";
 const noAsset = "No such image.\n";
@@ -300,13 +302,13 @@ async function showTree(
   }
 }
 
-// a named ref git cannot resolve is a 404
 async function showCommits(
   request: FastifyRequest<LogRoute>,
   reply: FastifyReply,
 ): Promise<FastifyReply> {
   const asked = request.query.ref;
   const from = request.query.from ?? null;
+  const skip = request.query.skip ?? "0";
 
   try {
     const found = await resolveOrFail(request, reply);
@@ -322,11 +324,15 @@ async function showCommits(
       );
     }
 
+    if (Array.isArray(skip) || !skipPattern.test(skip))
+      return fail(request, reply, 404, noSuchPage(found.name));
+
     const ref = asked ?? found.defaultBranch;
     const log = await loadCommitLog({
       repoPath: found.path,
       ref,
       from,
+      skip: Number(skip),
       signal: abortWith(reply),
     });
 
@@ -334,16 +340,25 @@ async function showCommits(
       return fail(request, reply, 404, noSuchRef(found.name, from ?? ref));
     }
 
+    // a ref always has a commit, so an empty page is one past the last
+    if (log?.commits.length === 0)
+      return fail(request, reply, 404, noSuchPage(found.name));
+
     return sendPage(
       request,
       reply,
       commitLogPage({
         repo: found.name,
         defaultBranch: found.defaultBranch,
-        log: log ?? { ref, commits: [], next: null, path: null },
+        log: log ?? {
+          ref,
+          path: null,
+          tip: null,
+          skip: 0,
+          more: false,
+          commits: [],
+        },
         now: now(),
-        from,
-        back: parseBackStack(request.query.back),
       }),
     );
   } catch (error) {

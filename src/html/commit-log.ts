@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// the commit log, sha-cursor paginated, newest first
+// the commit log, newest first, paged from a pinned tip
 
-import { oidPattern } from "../git/oid.js";
-import type { CommitLog } from "../repos/log.js";
+import { type CommitLog, logRowCap } from "../repos/log.js";
 import { sshRemote } from "../repos/remote.js";
 import { age } from "./age.js";
 import { pathNav, revTrail } from "./breadcrumb.js";
@@ -13,20 +12,11 @@ import { html, type Raw } from "./index.js";
 import { page } from "./page.js";
 
 export const shortShaLength = 7;
-export const backStackCap = 32;
 
-function capBack(back: string[]): string[] {
-  return back.length > backStackCap ? back.slice(-backStackCap) : back;
-}
-
-// one bad entry rejects the whole list
-export function parseBackStack(raw: string | string[] | undefined): string[] {
-  if (raw === undefined || Array.isArray(raw)) return [];
-
-  const entries = raw.split(",");
-  return entries.every((entry) => oidPattern.test(entry))
-    ? capBack(entries)
-    : [];
+// every page of one walk hangs off the same tip, so a push between two
+// pages can't shift the rows
+function pageHref(repo: string, log: CommitLog, skip: number): string {
+  return commitsHref(repo, log.ref, { path: log.path, from: log.tip, skip });
 }
 
 function row(
@@ -43,34 +33,20 @@ function row(
           </tr>`;
 }
 
-function older(
-  repo: string,
-  log: CommitLog,
-  from: string | null,
-  back: string[],
-): Raw {
-  if (log.next === null) return html``;
-  const nextBack = capBack(from === null ? back : [...back, from]);
+function older(repo: string, log: CommitLog): Raw {
+  if (!log.more) return html``;
+  const href = pageHref(repo, log, log.skip + logRowCap);
 
   return html`
-      <p class="showall"><a class="t-mono" href="${commitsHref(repo, log.ref, log.next, nextBack)}">Older<span aria-hidden="true"> →</span></a></p>`;
+      <p class="showall"><a class="t-mono" href="${href}">Older<span aria-hidden="true"> →</span></a></p>`;
 }
 
-// the cursor a step back is the stack's last entry, minus itself and it
-function newer(
-  repo: string,
-  ref: string,
-  from: string | null,
-  back: string[],
-): Raw {
-  if (from === null) return html``;
-
-  const walked = [...back, from];
-  walked.pop();
-  const target = walked.pop() ?? null;
+function newer(repo: string, log: CommitLog): Raw {
+  if (log.skip === 0) return html``;
+  const href = pageHref(repo, log, Math.max(0, log.skip - logRowCap));
 
   return html`
-      <p class="showall"><a class="t-mono" href="${commitsHref(repo, ref, target, walked)}"><span aria-hidden="true">← </span>Newer</a></p>`;
+      <p class="showall"><a class="t-mono" href="${href}"><span aria-hidden="true">← </span>Newer</a></p>`;
 }
 
 function side(repo: string, ref: string, defaultBranch: string): Raw {
@@ -87,12 +63,8 @@ export function commitLogPage(view: {
   defaultBranch: string;
   log: CommitLog;
   now: Date;
-  from?: string | null;
-  back?: string[];
 }): string {
   const { repo, log } = view;
-  const from = view.from ?? null;
-  const back = view.back ?? [];
 
   const body =
     log.commits.length === 0
@@ -117,12 +89,12 @@ export function commitLogPage(view: {
         <tbody>
           ${log.commits.map((commit) => row(repo, commit, view.now))}
         </tbody>
-      </table>${newer(repo, log.ref, from, back)}${older(repo, log, from, back)}`;
+      </table>${newer(repo, log)}${older(repo, log)}`;
 
   return page({
     title: `Commits on ${log.ref} · ${repo} · Càrn`,
     description: `The commit log for ${log.ref} in ${repo}.`,
-    path: commitsHref(repo, log.ref, from),
+    path: pageHref(repo, log, log.skip),
     main: html`<h1 class="vh">Commits on ${log.ref}</h1>
       <div class="page-body">
         ${side(repo, log.ref, view.defaultBranch)}

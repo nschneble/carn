@@ -15,13 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import {
-  backStackCap,
-  commitLogPage,
-  parseBackStack,
-  shortShaLength,
-} from "../../src/html/commit-log.js";
-import { noSuchRef } from "../../src/html/error-page.js";
+import { commitLogPage, shortShaLength } from "../../src/html/commit-log.js";
+import { noSuchPage, noSuchRef } from "../../src/html/error-page.js";
 import { commitsHref } from "../../src/html/hrefs.js";
 import { budgetBytes, pageWireBytes } from "../../src/html/wire-weight.js";
 import {
@@ -118,17 +113,21 @@ async function record<T>(run: () => Promise<T>): Promise<[T, string[]]> {
   }
 }
 
-async function walk(ref = "main"): Promise<CommitLog[]> {
+async function walk(ref = "main", at = repoPath): Promise<CommitLog[]> {
   const pages: CommitLog[] = [];
-  let from: string | null = null;
+  let page: CommitLog | null = null;
 
   do {
-    const page = await loadCommitLog({ repoPath, ref, from });
+    page = await loadCommitLog({
+      repoPath: at,
+      ref,
+      from: page?.tip ?? null,
+      skip: pages.length * logRowCap,
+    });
     assert.ok(page, `page ${pages.length + 1} of ${ref} did not resolve`);
 
     pages.push(page);
-    from = page.next;
-  } while (from && pages.length < 10);
+  } while (page.more && pages.length < 10);
 
   return pages;
 }
@@ -139,40 +138,72 @@ function shasIn(markup: string): string[] {
   );
 }
 
-test("page two starts from the cursor rather than skipping to it", async () => {
-  const [first] = await record(() => loadCommitLog({ repoPath, ref: "main" }));
-  assert.ok(first?.next, "a 40-commit history reported no second page");
+test("page two walks from page one's tip, in one call", async () => {
+  const [first, opened] = await record(() =>
+    loadCommitLog({ repoPath, ref: "main" }),
+  );
+  assert.ok(first?.more, "a 40-commit history reported no second page");
+  assert.strictEqual(first.tip, first.commits[0]?.sha);
+  assert.strictEqual(opened.length, 2, "page one is the tip, then the walk");
 
   const [second, argv] = await record(() =>
-    loadCommitLog({ repoPath, ref: "main", from: first.next }),
+    loadCommitLog({
+      repoPath,
+      ref: "main",
+      from: first.tip,
+      skip: logRowCap,
+    }),
   );
 
   assert.strictEqual(argv.length, 1, `page two ran ${argv.length} git calls`);
   const invocation = argv[0] as string;
 
   assert.ok(
-    !invocation.includes("--skip"),
-    `page two paginated by offset: ${invocation}`,
-  );
-  assert.ok(
-    invocation.includes(first.next),
-    `page two did not name the cursor, so it re-walked from the tip: ${invocation}`,
+    invocation.includes(`--skip=${logRowCap}`) &&
+      invocation.includes(first.tip as string),
+    `page two didn't skip from the pinned tip: ${invocation}`,
   );
   assert.ok(
     !invocation.includes(" main"),
-    `page two named the ref as well as the cursor, so the walk still starts at the tip: ${invocation}`,
+    `page two named the ref, so a push between pages shifts its rows: ${invocation}`,
   );
-  assert.ok(
-    invocation.includes(`--max-count=${logRowCap + 1}`),
-    `page two asked for a different window: ${invocation}`,
-  );
+  assert.strictEqual(second?.commits[0]?.subject, "main change 23");
+});
 
-  assert.ok(second);
-  assert.strictEqual(
-    second.commits[0]?.sha,
-    first.next,
-    "the cursor commit isn't page two's first row, so a row was dropped or repeated at the seam",
+// a page that started at its own first row only reached that row's
+// ancestors, so commits on a branch running beside it never showed
+test("a merged history shows every commit, whichever side it was made on", async () => {
+  const merged = mkdtempSync(join(dir, "merged-"));
+  execFileSync("git", ["init", "-q", "-b", "main", "--", merged]);
+  git(merged, ["commit", "-q", "--allow-empty", "-m", "base"]);
+  git(merged, ["branch", "topic"]);
+
+  for (let index = 0; index < 24; index += 1) {
+    const side = index % 2 === 0 ? "topic" : "main";
+    git(merged, ["checkout", "-q", side]);
+    writeFileSync(join(merged, `${side}.txt`), `${index}\n`);
+    git(merged, ["add", "-A"]);
+    git(
+      merged,
+      ["commit", "-qm", `${side} ${index}`],
+      `2030-01-01T00:${String(index).padStart(2, "0")}:00Z`,
+    );
+  }
+
+  git(merged, ["checkout", "-q", "main"]);
+  git(merged, ["merge", "-q", "--no-ff", "-m", "merge", "topic"]);
+
+  const shown = (await walk("main", merged)).flatMap((page) =>
+    page.commits.map((commit) => commit.sha),
   );
+  const all = execFileSync("git", ["-C", merged, "rev-list", "main"], {
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
+
+  assert.strictEqual(new Set(shown).size, shown.length);
+  assert.deepStrictEqual(shown.toSorted(), all.toSorted());
 });
 
 test("no commit is shown twice across the pages of one walk", async () => {
@@ -189,7 +220,7 @@ test("no commit is shown twice across the pages of one walk", async () => {
   assert.strictEqual(
     new Set(shown).size,
     shown.length,
-    "a commit appeared on two pages, so the cursor re-read part of the page before it",
+    "a commit appeared on two pages, so one of them re-read part of the other",
   );
 
   const first = pages[0] as CommitLog;
@@ -203,14 +234,13 @@ test("no commit is shown twice across the pages of one walk", async () => {
 
 test("the rendered pages repeat no sha either", async () => {
   const pages = await walk();
-  const rendered = pages.flatMap((page, index) =>
+  const rendered = pages.flatMap((page) =>
     shasIn(
       commitLogPage({
         repo: "linklater",
         defaultBranch: "main",
         log: page,
         now: logNow,
-        from: index === 0 ? null : (pages[index - 1] as CommitLog).next,
       }),
     ),
   );
@@ -238,12 +268,12 @@ test("the last page says so, and the pages before it do not", async () => {
 
   for (const page of pages.slice(0, -1)) {
     assert.strictEqual(page.commits.length, logRowCap);
-    assert.notStrictEqual(page.next, null, "a full page offered no next page");
+    assert.ok(page.more, "a full page offered no next page");
   }
 
   const last = pages.at(-1) as CommitLog;
 
-  assert.strictEqual(last.next, null, "the last page offered a next page");
+  assert.ok(!last.more, "the last page offered a next page");
   assert.ok(last.commits.length < logRowCap);
 
   const tail = commitLogPage({
@@ -252,7 +282,7 @@ test("the last page says so, and the pages before it do not", async () => {
     log: last,
     now: logNow,
   });
-  assert.doesNotMatch(tail, /class="showall"/, "the last page linked onward");
+  assert.doesNotMatch(tail, />Older</, "the last page linked onward");
 
   const head = commitLogPage({
     repo: "linklater",
@@ -262,9 +292,9 @@ test("the last page says so, and the pages before it do not", async () => {
   });
   assert.ok(
     head.includes(
-      `href="${commitsHref("linklater", "main", (pages[0] as CommitLog).next).replace("&", "&amp;")}"`,
+      `href="/r/linklater/commits?ref=main&amp;from=${pages[0]?.tip}&amp;skip=${logRowCap}"`,
     ),
-    "the first page's older link lost its cursor or its ref",
+    "the first page's older link lost its ref, its tip, or its place",
   );
 });
 
@@ -272,9 +302,8 @@ test("a page boundary falling exactly on the last commit ends the walk", async (
   const page = await loadCommitLog({ repoPath, ref: "main", cap: depth });
 
   assert.strictEqual(page?.commits.length, depth);
-  assert.strictEqual(
-    page.next,
-    null,
+  assert.ok(
+    !page.more,
     "a page holding the whole history still offered another",
   );
 });
@@ -284,7 +313,7 @@ test("a ref scopes the log to that ref's own history", async () => {
     loadCommitLog({ repoPath, ref: "side" }),
   );
 
-  assert.strictEqual(argv.length, 1, "one page cost more than one git call");
+  assert.strictEqual(argv.length, 2, "one page is the tip, then the walk");
   assert.ok(side);
 
   const subjects = side.commits.map((commit) => commit.subject);
@@ -307,7 +336,67 @@ test("a ref scopes the log to that ref's own history", async () => {
   );
 });
 
-test("a ref or cursor git cannot resolve is refused, never defaulted", async () => {
+test("a path scopes the log to what touched it, read literally", async () => {
+  const pathed = mkdtempSync(join(dir, "pathed-"));
+  execFileSync("git", ["init", "-q", "-b", "main", "--", pathed]);
+  mkdirSync(join(pathed, "app/[slug]"), { recursive: true });
+  mkdirSync(join(pathed, "app/s"), { recursive: true });
+
+  for (const file of ["app/[slug]/page.tsx", "app/s/page.tsx", "README.md"]) {
+    writeFileSync(join(pathed, file), `${file}\n`);
+    git(pathed, ["add", "-A"]);
+    git(pathed, ["commit", "-qm", file]);
+  }
+
+  const touched = async (path: string) =>
+    (await loadCommitLog({ repoPath: pathed, ref: "main", path }))?.commits.map(
+      (commit) => commit.subject,
+    );
+
+  assert.deepStrictEqual(await touched("README.md"), ["README.md"]);
+  assert.deepStrictEqual(await touched("app"), [
+    "app/s/page.tsx",
+    "app/[slug]/page.tsx",
+  ]);
+  assert.deepStrictEqual(
+    await touched("app/[slug]/page.tsx"),
+    ["app/[slug]/page.tsx"],
+    "a bracketed path was read as a glob",
+  );
+  assert.deepStrictEqual(
+    await touched(":!app"),
+    [],
+    "a path was read as pathspec magic",
+  );
+  assert.deepStrictEqual(await touched("nowhere"), []);
+
+  for (const refused of ["", "/etc/passwd", "../up", "app//s"]) {
+    assert.strictEqual(
+      await loadCommitLog({ repoPath: pathed, ref: "main", path: refused }),
+      null,
+      `${JSON.stringify(refused)} resolved to a log`,
+    );
+  }
+});
+
+test("a scoped log pages from the ref's tip, not its own newest row", async () => {
+  const options = { repoPath, ref: "side", path: "rows.txt" };
+  const first = await loadCommitLog(options);
+  assert.ok(first?.more);
+  assert.strictEqual(first.path, "rows.txt");
+  assert.notStrictEqual(first.tip, first.commits[0]?.sha);
+
+  const second = await loadCommitLog({
+    ...options,
+    from: first.tip,
+    skip: logRowCap,
+  });
+
+  assert.strictEqual(first.commits[0]?.subject, "main change 39");
+  assert.strictEqual(second?.commits[0]?.subject, "main change 23");
+});
+
+test("a ref or tip git cannot resolve is refused, never defaulted", async () => {
   const cases: { ref: string; from?: string }[] = [
     { ref: "no-such-branch" },
     { ref: "-oops" },
@@ -339,7 +428,7 @@ test("a repo with no commits gets an empty state, not an error", async () => {
   );
 
   const markup = logDocument({
-    log: { ref: "main", commits: [], next: null, path: null },
+    log: log({ tip: null, commits: [], more: false }),
   });
 
   assert.match(markup, /<div class="empty">/);
@@ -355,7 +444,7 @@ test("a repo with no commits gets an empty state, not an error", async () => {
   assert.doesNotMatch(empties, /Oops|sorry|[!…]/i);
 });
 
-test("one render costs one spawn", async () => {
+test("one render costs two spawns, the tip and the walk", async () => {
   const [, argv] = await record(async () => {
     const page = await loadCommitLog({ repoPath, ref: "main" });
     assert.ok(page);
@@ -370,7 +459,7 @@ test("one render costs one spawn", async () => {
 
   assert.strictEqual(
     argv.length,
-    1,
+    2,
     `a commit log render spawned git ${argv.length} times:\n${argv.join("\n")}`,
   );
   assert.ok(argv.length < 12, "the render broke CLAUDE.md's spawn budget");
@@ -450,8 +539,8 @@ function denseSubject(seed: number, chars: number): string {
 test("every commit log page fits the budget as gzip-5 wire bytes", () => {
   const pages: [string, string][] = [
     ["full", logDocument()],
-    ["last", logDocument({ log: log({ commits: commits(9), next: null }) })],
-    ["empty", logDocument({ log: log({ commits: [], next: null }) })],
+    ["last", logDocument({ log: log({ commits: commits(9), more: false }) })],
+    ["empty", logDocument({ log: log({ commits: [], more: false }) })],
     [
       "long subjects",
       logDocument({
@@ -486,64 +575,23 @@ test("the older link is a real url with an escaped separator", () => {
   assert.ok(markup.includes('Older<span aria-hidden="true"> →</span>'));
 });
 
-function sha(byte: number): string {
-  return byte.toString(16).padStart(2, "0").repeat(20);
-}
+test("Newer and Older step a page either way along one walk", () => {
+  const tip = "a".repeat(40);
+  const at = (skip: number) => logDocument({ log: log({ tip, skip }) });
+  const link = (skip: number, label: string) =>
+    `href="${commitsHref("linklater", "main", { from: tip, skip }).replaceAll("&", "&amp;")}">${label}`;
+  const back = '<span aria-hidden="true">← </span>Newer';
 
-test("Newer renders from page two on, and pops one cursor at a time", () => {
-  const first = logDocument();
-  assert.doesNotMatch(first, /Newer/, "page one offered a way back");
+  assert.doesNotMatch(at(0), /Newer/, "page one offered a way back");
+  assert.ok(at(0).includes(link(16, "Older")));
 
-  const second = logDocument({ from: sha(0xa) });
+  assert.ok(at(16).includes(`href="/r/linklater/commits?ref=main">${back}`));
+  assert.ok(at(16).includes(link(32, "Older")));
+  assert.ok(at(32).includes(link(16, back)));
   assert.ok(
-    second.includes(
-      `href="${commitsHref("linklater", "main").replace("&", "&amp;")}"><span aria-hidden="true">← </span>Newer`,
-    ),
-    "page two's Newer link doesn't land on the bare ref",
+    at(7).includes(`href="/r/linklater/commits?ref=main">${back}`),
+    "a hand-typed skip under a page stepped back past the start",
   );
-
-  const third = logDocument({ from: sha(0xb), back: [sha(0xa)] });
-  assert.ok(
-    third.includes(
-      `href="${commitsHref("linklater", "main", sha(0xa)).replace("&", "&amp;")}"><span aria-hidden="true">← </span>Newer`,
-    ),
-    "page three's Newer link did not pop to the previous cursor",
-  );
-});
-
-test("the cursor stack caps at 32 entries, dropping the oldest", () => {
-  const full = Array.from({ length: 32 }, (_, index) => sha(index));
-  const markup = logDocument({ from: sha(32), back: full });
-
-  const older = [...markup.matchAll(/href="([^"]+)">Older/g)].map(
-    (found) => found[1] as string,
-  );
-  assert.strictEqual(older.length, 1, "no older link to read the stack off");
-
-  const back = new URL(
-    (older[0] as string).replace(/&amp;/g, "&"),
-    "http://x",
-  ).searchParams.get("back");
-  assert.ok(back);
-
-  const stack = back.split(",");
-  assert.strictEqual(stack.length, backStackCap);
-  assert.ok(!stack.includes(sha(0)), "the oldest cursor survived past the cap");
-  assert.ok(stack.includes(sha(32)), "the newest cursor was dropped instead");
-});
-
-test("one malformed back entry resets the stack rather than half-trusting it", () => {
-  assert.deepStrictEqual(parseBackStack(undefined), []);
-  assert.deepStrictEqual(parseBackStack([sha(0), sha(1)]), []);
-  assert.deepStrictEqual(
-    parseBackStack(`${sha(0)},not-a-sha`),
-    [],
-    "one bad entry should reject the whole list",
-  );
-  assert.deepStrictEqual(parseBackStack(`${sha(0)},${sha(1)}`), [
-    sha(0),
-    sha(1),
-  ]);
 });
 
 test("the ref reaches the heading, the title, and the canonical", () => {
@@ -563,36 +611,12 @@ test("the ref reaches the heading, the title, and the canonical", () => {
   );
 
   const second = logDocument({
-    log: log({ ref: "main" }),
-    from: "b".repeat(40),
+    log: log({ tip: "b".repeat(40), skip: 16 }),
   });
-  assert.ok(
-    second.includes(
-      `/r/linklater/commits?ref=main&amp;from=${"b".repeat(40)}"`,
-    ),
-    "page two's canonical claims to be page one",
-  );
-
-  // two trails can reach one page, so a canonical carrying the trail
-  // would declare the same content under more than one url
-  const trailed = logDocument({
-    log: log({ ref: "main" }),
-    from: "b".repeat(40),
-    back: ["a".repeat(40), "c".repeat(40)],
-  });
-  const canonical = /<link rel="canonical" href="([^"]+)"/.exec(trailed)?.[1];
-
   assert.strictEqual(
-    canonical,
-    `https://carn.fancyenchiladas.net/r/linklater/commits?ref=main&amp;from=${"b".repeat(40)}`,
-    "the cursor trail reached the canonical, so one page has two of them",
-  );
-
-  // the trail still belongs in the navigation it was built for
-  assert.match(
-    trailed,
-    /href="[^"]*back=/,
-    "the Newer link lost the trail it walks back along",
+    /<link rel="canonical" href="([^"]+)"/.exec(second)?.[1],
+    `https://carn.fancyenchiladas.net/r/linklater/commits?ref=main&amp;from=${"b".repeat(40)}&amp;skip=16`,
+    "page two's canonical claims to be page one",
   );
 });
 
@@ -666,18 +690,23 @@ test("the rev carries ?ref= off the default branch and drops it on it", () => {
 test("every page of the log carries the same Path", () => {
   const first = pathItems(logDocument({ log: log({ ref: "release/1.2" }) }));
   const pages = [
-    logDocument({ log: log({ ref: "release/1.2" }), from: sha(0xa) }),
+    logDocument({ log: log({ ref: "release/1.2", skip: 16 }) }),
     logDocument({
-      log: log({ ref: "release/1.2", next: null }),
-      from: sha(0xb),
-      back: [sha(0xa)],
+      log: log({ ref: "release/1.2", skip: 32, more: false }),
     }),
-    logDocument({ log: log({ ref: "release/1.2", commits: [], next: null }) }),
+    logDocument({ log: log({ ref: "release/1.2", commits: [], more: false }) }),
   ];
 
   for (const markup of pages) {
     assert.deepStrictEqual(pathItems(markup), first);
   }
+});
+
+test("a page past the last says so, and links back", () => {
+  const failure = noSuchPage("linklater");
+
+  assert.strictEqual(failure.repo, "linklater");
+  assert.doesNotMatch(`${failure.said} ${failure.next}`, /Oops|sorry|[!…]/i);
 });
 
 test("a refused ref says what happened, then what to do", () => {

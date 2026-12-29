@@ -847,19 +847,19 @@ if require_daemon 5 "$TITLE_5" && require_seed 5 "$TITLE_5"; then
 fi
 
 # 6
-# the cursor is a sha in the query, and the two pages are disjoint: a
-# --skip walk would repeat the boundary commit or drop it
-readonly TITLE_6="the log paginates by sha cursor, and page two re-reads nothing"
+# every page walks from the tip page one opened on. a page that started at
+# its own first row would lose the commits made on a branch beside it
+readonly TITLE_6="the log pages from a pinned tip, and shows every commit once"
 if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
   page1_status=$(fetch_page "/r/$REPO_NAME/commits" "$work/log1")
-  cursor=$(grep -oE 'href="/r/'"$REPO_NAME"'/commits\?ref=main&amp;from=[0-9a-f]{40}"' \
-    "$work/log1.body" | head -1 | sed 's/.*from=//;s/"$//')
+  pinned=$(grep -oE 'href="/r/'"$REPO_NAME"'/commits\?ref=main&amp;from=[0-9a-f]{40}&amp;skip='"$ROW_CAP"'"' \
+    "$work/log1.body" | head -1 | sed 's/.*from=//;s/&amp;.*//')
   wrong=""
   [ "$page1_status" = "200" ] || wrong="$wrong page one answered $page1_status;"
-  [ -n "$cursor" ] || wrong="$wrong page one carries no from= sha cursor;"
-  grep -qF 'skip=' "$work/log1.body" && wrong="$wrong page one offers a skip= link;"
+  [ "$pinned" = "$tip_sha" ] \
+    || wrong="$wrong page one's Older link pins '$pinned', not the tip $tip_sha;"
   if [ -z "$wrong" ]; then
-    page2_status=$(fetch_page "/r/$REPO_NAME/commits?ref=main&from=$cursor" "$work/log2")
+    page2_status=$(fetch_page "/r/$REPO_NAME/commits?ref=main&from=$pinned&skip=$ROW_CAP" "$work/log2")
     [ "$page2_status" = "200" ] || wrong="$wrong page two answered $page2_status;"
     grep -oE '/commits/[0-9a-f]{40}' "$work/log1.body" | sort -u > "$work/log1.shas"
     grep -oE '/commits/[0-9a-f]{40}' "$work/log2.body" | sort -u > "$work/log2.shas"
@@ -869,8 +869,13 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
     [ "$one" = "$ROW_CAP" ] || wrong="$wrong page one lists $one commits, wanted $ROW_CAP;"
     [ "$two" -gt 0 ] || wrong="$wrong page two lists nothing;"
     [ "$shared" = "0" ] || wrong="$wrong the two pages share $shared sha(s);"
-    grep -qF "$cursor" "$work/log2.shas" \
-      || wrong="$wrong page two doesn't begin at the cursor it was given;"
+    every=$(git -C "$seed/$REPO_NAME" rev-list main | grep -c .)
+    [ "$((one + two))" = "$every" ] \
+      || wrong="$wrong the two pages list $((one + two)) of $every commits;"
+    for skip in 999999 -1 many; do
+      past=$(fetch_page "/r/$REPO_NAME/commits?ref=main&from=$pinned&skip=$skip" "$work/log-past")
+      [ "$past" = "404" ] || wrong="$wrong skip=$skip answered $past;"
+    done
     scoped=$(fetch_page "/r/$REPO_NAME/commits?ref=topic" "$work/log-topic")
     grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$work/log-topic.body" \
       || wrong="$wrong the topic log's rev link drops ?ref=topic;"
@@ -883,9 +888,10 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
   if [ -n "$wrong" ]; then
     record FAIL 6 "$TITLE_6" "$wrong"
   else
-    contract 6 "$TITLE_6" 5 "page one $one commits, page two $two, $shared shared" \
+    contract 6 "$TITLE_6" 6 "page one $one commits, page two $two, $shared shared" \
       commit-log -- \
-      "page two starts from the cursor rather than skipping to it" \
+      "page two walks from page one's tip, in one call" \
+      "a merged history shows every commit, whichever side it was made on" \
       "no commit is shown twice across the pages of one walk" \
       "the rendered pages repeat no sha either" \
       "the last page says so, and the pages before it do not" \
@@ -1068,7 +1074,7 @@ if require_daemon 11 "$TITLE_11" && require_seed 11 "$TITLE_11"; then
       repo-page commit commit-log refs tree-page -- \
       "a repo page render stays inside the spawn budget" \
       "one commit page costs three spawns" \
-      "one render costs one spawn" \
+      "one render costs two spawns, the tip and the walk" \
       "one page render costs one spawn" \
       "a listing costs one ls-tree and one log, at every depth"
   fi
@@ -1752,7 +1758,7 @@ fi
 
 # 38
 # 22 seeded commits over a 16-row page cap makes exactly two pages, so page
-# two is also the last one: Newer pops straight back to the bare ref
+# two is also the last one: Newer steps straight back to the bare ref
 readonly TITLE_38="page two of the log carries a Newer link, and page one doesn't"
 if require_daemon 38 "$TITLE_38" && require_seed 38 "$TITLE_38"; then
   wrong=""
