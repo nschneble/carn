@@ -876,6 +876,20 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
       past=$(fetch_page "/r/$REPO_NAME/commits?ref=main&from=$pinned&skip=$skip" "$work/log-past")
       [ "$past" = "404" ] || wrong="$wrong skip=$skip answered $past;"
     done
+    pathed=$(fetch_page "/r/$REPO_NAME/commits?ref=main&path=src/index.ts" "$work/log-path")
+    [ "$pathed" = "200" ] || wrong="$wrong ?path=src/index.ts answered $pathed;"
+    grep -qF "&amp;path=src%2Findex.ts&amp;from=$tip_sha&amp;skip=$ROW_CAP\"" "$work/log-path.body" \
+      || wrong="$wrong the scoped log's Older link drops its path or its tip;"
+    for path in "$NESTED_DIR" docs/BRAND.md; do
+      pathed=$(fetch_page "/r/$REPO_NAME/commits?ref=main&path=$path" "$work/log-path")
+      few=$(grep -oE '/commits/[0-9a-f]{40}' "$work/log-path.body" | sort -u | grep -c .)
+      [ "$pathed" = "200" ] && [ "$few" = "1" ] \
+        || wrong="$wrong ?path=$path answered $pathed with $few commits, wanted 1;"
+    done
+    for path in nowhere vendor/lib ../src src/ 'a%00b' 'src&path=docs'; do
+      pathed=$(fetch_page "/r/$REPO_NAME/commits?ref=main&path=$path" "$work/log-path")
+      [ "$pathed" = "404" ] || wrong="$wrong ?path=$path answered $pathed;"
+    done
     scoped=$(fetch_page "/r/$REPO_NAME/commits?ref=topic" "$work/log-topic")
     grep -qF "href=\"/r/$REPO_NAME?ref=topic\"" "$work/log-topic.body" \
       || wrong="$wrong the topic log's rev link drops ?ref=topic;"
@@ -888,14 +902,16 @@ if require_daemon 6 "$TITLE_6" && require_seed 6 "$TITLE_6"; then
   if [ -n "$wrong" ]; then
     record FAIL 6 "$TITLE_6" "$wrong"
   else
-    contract 6 "$TITLE_6" 6 "page one $one commits, page two $two, $shared shared" \
+    contract 6 "$TITLE_6" 8 "page one $one commits, page two $two, $shared shared" \
       commit-log -- \
       "page two walks from page one's tip, in one call" \
       "a merged history shows every commit, whichever side it was made on" \
       "no commit is shown twice across the pages of one walk" \
       "the rendered pages repeat no sha either" \
       "the last page says so, and the pages before it do not" \
-      "a ref scopes the log to that ref's own history"
+      "a ref scopes the log to that ref's own history" \
+      "a path scopes the log to what touched it, read literally" \
+      "a path is a file, a folder, or nothing at that ref"
   fi
 fi
 

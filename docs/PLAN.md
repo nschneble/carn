@@ -528,6 +528,12 @@ Show at most sixteen rows, then a link to `Show all [N]`.
 
 **`/r/:repo/commits` for the log, `?ref=main` to scope it, and `/r/:repo/commits/:sha` for a single commit.** Keeping the ref in a query parameter avoids the collision between a branch name and a SHA occupying the same path slot.
 
+**`?path=src/index.ts` narrows the log to one file or folder.** The path
+has to exist at that ref, or it's a 404, so every entry in the log's Path
+links somewhere real. Renames aren't followed: a file's log starts at the
+commit that gave it its current name. `git log --follow` takes a single
+file, never a folder, and loses its place in a history with merges.
+
 **`/r/:repo/tree/:rev/` and `/r/:repo/tree/:rev` both redirect 301 to
 `/r/:repo?ref=:rev`.** The repo page is the root tree, so a tree URL names
 something below it and a bare ref names the root at that ref. Both
@@ -548,7 +554,7 @@ form.
 | `/r/:repo/tree/:rev/*`  | Tree       | The tree below the root. `/r/:repo` is the root itself.  |
 | `/r/:repo/tree/:rev/`   | Tree       | Redirects 301 to `/r/:repo?ref=:rev`.                    |
 | `/r/:repo/tree/:rev`    | Tree       | The same 301. The wildcard route never matches it.       |
-| `/r/:repo/commits`      | Log        | `?ref=` to scope. Every page skips from one pinned tip.  |
+| `/r/:repo/commits`      | Log        | `?ref=` and `?path=` scope it. Pages share a pinned tip. |
 | `/r/:repo/commits/:sha` | Commit     | Diff + cross-refs resolved. Immutable, cache forever.    |
 | `/r/:repo/branches`     | Branches   | Each row links to the log scoped to that ref.            |
 | `/r/:repo/tags`         | Tags       | Same. A tag gets a page of its own in Phase 5.           |

@@ -95,6 +95,15 @@ export const badRepoName: Failure = {
   repo: null,
 };
 
+export const noSuchPath = (repo: string, path: string): Failure => ({
+  title: `Nothing at ${path} · Càrn`,
+  heading: "Nothing here",
+  said: `There's nothing at ${path} on that ref.`,
+  next: "Check the path and the ref, or browse the repo.",
+  path: "/404",
+  repo,
+});
+
 export const noSuchPage = (repo: string): Failure => ({
   title: "No page here · Càrn",
   heading: "No page here",

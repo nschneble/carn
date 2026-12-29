@@ -16,9 +16,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { commitLogPage, shortShaLength } from "../../src/html/commit-log.js";
-import { noSuchPage, noSuchRef } from "../../src/html/error-page.js";
+import {
+  noSuchPage,
+  noSuchPath,
+  noSuchRef,
+} from "../../src/html/error-page.js";
 import { commitsHref } from "../../src/html/hrefs.js";
 import { budgetBytes, pageWireBytes } from "../../src/html/wire-weight.js";
+import { findPathKind, validPath } from "../../src/repos/blob-view.js";
 import {
   type CommitLog,
   loadCommitLog,
@@ -396,6 +401,43 @@ test("a scoped log pages from the ref's tip, not its own newest row", async () =
   assert.strictEqual(second?.commits[0]?.subject, "main change 23");
 });
 
+test("a path is a file, a folder, or nothing at that ref", async () => {
+  const kinds = mkdtempSync(join(dir, "kinds-"));
+  execFileSync("git", ["init", "-q", "-b", "main", "--", kinds]);
+  mkdirSync(join(kinds, "src"));
+  writeFileSync(join(kinds, "src/index.ts"), "a\n");
+  writeFileSync(join(kinds, "gone.ts"), "b\n");
+  git(kinds, ["add", "-A"]);
+  git(kinds, ["commit", "-qm", "lay it down"]);
+  git(kinds, ["branch", "before"]);
+  git(kinds, ["rm", "-q", "gone.ts"]);
+  git(kinds, [
+    "update-index",
+    "--add",
+    "--cacheinfo",
+    `160000,${"0".repeat(39)}1,vendor`,
+  ]);
+  git(kinds, ["commit", "-qm", "drop one, pin another"]);
+
+  const kind = (path: string, rev = "main") =>
+    findPathKind({ repoPath: kinds, rev, path });
+
+  assert.strictEqual(await kind("src"), "tree");
+  assert.strictEqual(await kind("src/index.ts"), "blob");
+  assert.strictEqual(await kind("gone.ts", "before"), "blob");
+  assert.strictEqual(await kind("gone.ts"), null, "a deleted file has a kind");
+  assert.strictEqual(await kind("vendor"), null, "a gitlink has a kind");
+  assert.strictEqual(await kind("src", "no-such-branch"), null);
+
+  for (const path of ["src/", "", "../src", "nowhere"]) {
+    assert.strictEqual(await kind(path), null, JSON.stringify(path));
+  }
+
+  // spawn throws on a NUL, which would be a 503 rather than a 404
+  assert.ok(!validPath("src/a\0b"));
+  assert.strictEqual(await kind("src/a\0b"), null);
+});
+
 test("a ref or tip git cannot resolve is refused, never defaulted", async () => {
   const cases: { ref: string; from?: string }[] = [
     { ref: "no-such-branch" },
@@ -706,6 +748,15 @@ test("a page past the last says so, and links back", () => {
   const failure = noSuchPage("linklater");
 
   assert.strictEqual(failure.repo, "linklater");
+  assert.doesNotMatch(`${failure.said} ${failure.next}`, /Oops|sorry|[!…]/i);
+});
+
+test("a path that isn't at the ref says which path it was", () => {
+  const failure = noSuchPath("linklater", "src/gone.ts");
+
+  assert.strictEqual(failure.path, "/404");
+  assert.strictEqual(failure.repo, "linklater");
+  assert.ok(failure.said.includes("src/gone.ts"));
   assert.doesNotMatch(`${failure.said} ${failure.next}`, /Oops|sorry|[!…]/i);
 });
 

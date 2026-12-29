@@ -17,6 +17,7 @@ import {
   noSuchCommit,
   noSuchFile,
   noSuchPage,
+  noSuchPath,
   noSuchRef,
   noSuchRepo,
   noSuchTree,
@@ -28,7 +29,12 @@ import { repoShowPage } from "../html/repo-show.js";
 import { treePage } from "../html/tree-page.js";
 import { assetRoomBytes } from "../html/wire-weight.js";
 import { parseBlobAsset, sniffRaster } from "../repos/blob-asset.js";
-import { findBlobEntry, loadBlobView } from "../repos/blob-view.js";
+import {
+  findBlobEntry,
+  findPathKind,
+  loadBlobView,
+  validPath,
+} from "../repos/blob-view.js";
 import { loadCommit } from "../repos/commit.js";
 import { type Header, maxHeaderBytes, resolveHeader } from "../repos/header.js";
 import {
@@ -70,6 +76,7 @@ type LogRoute = RepoRoute & {
   Querystring: {
     ref?: string | string[];
     from?: string | string[];
+    path?: string | string[];
     skip?: string | string[];
   };
 };
@@ -308,6 +315,7 @@ async function showCommits(
 ): Promise<FastifyReply> {
   const asked = request.query.ref;
   const from = request.query.from ?? null;
+  const path = request.query.path || null;
   const skip = request.query.skip ?? "0";
 
   try {
@@ -324,21 +332,28 @@ async function showCommits(
       );
     }
 
+    if (Array.isArray(path) || (path !== null && !validPath(path)))
+      return fail(request, reply, 404, noSuchPath(found.name, String(path)));
+
     if (Array.isArray(skip) || !skipPattern.test(skip))
       return fail(request, reply, 404, noSuchPage(found.name));
 
     const ref = asked ?? found.defaultBranch;
-    const log = await loadCommitLog({
-      repoPath: found.path,
-      ref,
-      from,
-      skip: Number(skip),
-      signal: abortWith(reply),
-    });
+    const signal = abortWith(reply);
+    const repoPath = found.path;
+
+    // the kind is read at the ref, since that's where the Path links go
+    const [log, kind] = await Promise.all([
+      loadCommitLog({ repoPath, ref, from, path, skip: Number(skip), signal }),
+      path && findPathKind({ repoPath, rev: ref, path, signal }),
+    ]);
 
     if (log === null && (asked !== undefined || from !== null)) {
       return fail(request, reply, 404, noSuchRef(found.name, from ?? ref));
     }
+
+    if (path !== null && kind === null)
+      return fail(request, reply, 404, noSuchPath(found.name, path));
 
     // a ref always has a commit, so an empty page is one past the last
     if (log?.commits.length === 0)

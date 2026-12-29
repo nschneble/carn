@@ -5,8 +5,11 @@
 
 import { blobTimeoutMs, readBlob } from "../git/blob.js";
 import { captureGit } from "../git/capture.js";
-import { parseLsTree } from "../git/ls-tree.js";
+import { type LsTreeEntry, parseLsTree } from "../git/ls-tree.js";
 import { type RasterFormat, sniffRaster } from "./blob-asset.js";
+
+// names a path's view: /tree/ for a directory, /blob/ for a file
+export type PathKind = "tree" | "blob";
 
 export type BlobKind = "text" | "raster" | "binary";
 
@@ -39,6 +42,7 @@ export function validRev(rev: string): boolean {
 
 export function validPath(path: string): boolean {
   if (path === "" || path.length > 4096) return false;
+  if (path.includes("\0")) return false;
   if (path.startsWith("/") || path.endsWith("/")) return false;
 
   return path
@@ -57,12 +61,12 @@ export function countLines(source: string): number {
   return source.endsWith("\n") ? breaks - 1 : breaks;
 }
 
-export async function findBlobEntry(options: {
+async function findEntry(options: {
   repoPath: string;
   rev: string;
   path: string;
   signal?: AbortSignal;
-}): Promise<BlobEntry | null> {
+}): Promise<LsTreeEntry | null> {
   if (!validRev(options.rev) || !validPath(options.path)) return null;
 
   const { code, stdout } = await captureGit({
@@ -82,14 +86,31 @@ export async function findBlobEntry(options: {
 
   if (code !== 0) return null;
 
-  for (const entry of parseLsTree(stdout.toString("utf8"))) {
-    if (entry.type !== "blob" || entry.path !== options.path) continue;
-    if (entry.size === null) continue;
+  const entries = parseLsTree(stdout.toString("utf8"));
+  return entries.find((entry) => entry.path === options.path) ?? null;
+}
 
-    return { oid: entry.oid, bytes: entry.size };
-  }
+export async function findBlobEntry(options: {
+  repoPath: string;
+  rev: string;
+  path: string;
+  signal?: AbortSignal;
+}): Promise<BlobEntry | null> {
+  const entry = await findEntry(options);
+  if (entry?.type !== "blob" || entry.size === null) return null;
 
-  return null;
+  return { oid: entry.oid, bytes: entry.size };
+}
+
+// a gitlink has no page to link to, so it reads as no path at all
+export async function findPathKind(options: {
+  repoPath: string;
+  rev: string;
+  path: string;
+  signal?: AbortSignal;
+}): Promise<PathKind | null> {
+  const entry = await findEntry(options);
+  return entry?.type === "tree" || entry?.type === "blob" ? entry.type : null;
 }
 
 export async function loadBlobView(options: {
