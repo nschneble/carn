@@ -35,6 +35,7 @@ export function commits(count: number, offset = 0): CommitLog["commits"] {
   return Array.from({ length: count }, (_, index) => ({
     sha: sha(offset + index + 1),
     subject: subjects[(offset + index) % subjects.length] as string,
+    author: "Nick Schneble",
     at: new Date(logNow.getTime() - (offset + index + 1) * 3_600_000),
   }));
 }
@@ -44,6 +45,7 @@ export function log(options: Partial<CommitLog> = {}): CommitLog {
     ref: "main",
     commits: commits(16),
     next: sha(17),
+    path: null,
     ...options,
   };
 }

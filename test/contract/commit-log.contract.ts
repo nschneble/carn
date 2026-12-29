@@ -339,7 +339,7 @@ test("a repo with no commits gets an empty state, not an error", async () => {
   );
 
   const markup = logDocument({
-    log: { ref: "main", commits: [], next: null },
+    log: { ref: "main", commits: [], next: null, path: null },
   });
 
   assert.match(markup, /<div class="empty">/);

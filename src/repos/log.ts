@@ -4,11 +4,12 @@
 
 import { captureGit } from "../git/capture.js";
 import { oidPattern } from "../git/oid.js";
-import { validRev } from "./blob-view.js";
+import { validPath, validRev } from "./blob-view.js";
 
 export type Commit = {
   sha: string;
   subject: string;
+  author: string;
   at: Date;
 };
 
@@ -16,13 +17,13 @@ export type CommitLog = {
   ref: string;
   commits: Commit[];
   next: string | null;
+  path: string | null;
 };
 
 export const logRowCap = 16;
 export const logTimeoutMs = 5_000;
-
-// sixteen characters longer would carry the page past its budget
 export const maxSubjectChars = 500;
+export const maxAuthorChars = 100;
 
 const bytesPerCommit = 8192;
 
@@ -30,15 +31,17 @@ function parse(listing: string, cap: number): Commit[] {
   const commits: Commit[] = [];
 
   for (const record of listing.split("\n")) {
-    const [sha, seconds, subject] = record.split("\0");
+    const [sha, seconds, author, subject] = record.split("\0");
     if (sha === undefined) continue;
     if (seconds === undefined) continue;
+    if (author === undefined) continue;
     if (subject === undefined) continue;
     if (!oidPattern.test(sha)) continue;
 
     commits.push({
       sha,
       subject: subject.slice(0, maxSubjectChars),
+      author: author.slice(0, maxAuthorChars),
       at: new Date(Number(seconds) * 1000),
     });
 
@@ -52,23 +55,26 @@ export async function loadCommitLog(options: {
   repoPath: string;
   ref: string;
   from?: string | null;
+  path?: string | null;
   cap?: number;
   signal?: AbortSignal;
 }): Promise<CommitLog | null> {
-  const { repoPath, ref, from = null, signal } = options;
+  const { repoPath, ref, from = null, path = null, signal } = options;
   const cap = options.cap ?? logRowCap;
 
   if (!validRev(ref)) return null;
   if (from !== null && !oidPattern.test(from)) return null;
+  if (path !== null && !validPath(path)) return null;
 
   const { code, stdout } = await captureGit({
     args: [
       "log",
       `--max-count=${cap + 1}`,
-      "--format=%H%x00%at%x00%s",
+      "--format=%H%x00%at%x00%an%x00%s",
       "--end-of-options",
       from ?? ref,
       "--",
+      ...(path === null ? [] : [`:(literal)${path}`]),
     ],
     cwd: repoPath,
     signal,
@@ -82,5 +88,5 @@ export async function loadCommitLog(options: {
   const commits = walked.slice(0, cap);
   const boundary = walked[cap];
 
-  return { ref, commits, next: boundary?.sha ?? null };
+  return { ref, commits, next: boundary?.sha ?? null, path };
 }

@@ -340,7 +340,7 @@ async function showCommits(
       commitLogPage({
         repo: found.name,
         defaultBranch: found.defaultBranch,
-        log: log ?? { ref, commits: [], next: null },
+        log: log ?? { ref, commits: [], next: null, path: null },
         now: now(),
         from,
         back: parseBackStack(request.query.back),
